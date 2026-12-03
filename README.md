@@ -24,7 +24,7 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
   skill its family can learn, with a training-point budget for a target pet level and loyalty (the full-grown pet by
   default). Click a rank to plan it (click again to drop it); it's selected in the main window with Train aimed at it.
   Planned ranks get a ring everywhere, the next one to buy a brighter one, and after each Train the next planned rank
-  is ready. Each pet keeps its own plan.
+  is ready. Training something that isn't in the plan asks first. Each pet keeps its own plan.
 - **Forever Bestiary link.** Right-click any skill (its line, a rank box, a rank row or a log entry), or use
   **View in Bestiary**, to open that ability in Forever Bestiary (Pet Hunter) exactly as if you had clicked it in its
   Abilities tab: every rank and the beasts that teach it. Needs Forever Bestiary (Pet Hunter) loaded.

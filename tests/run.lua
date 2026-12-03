@@ -1076,5 +1076,52 @@ check(ns.pet.rec == whisk and P.PlannedRank(ns.byKey.Bite) == ns.byKey.Bite.rank
 -- a pet whose GUID can't be read falls back to its name
 local guidless = ns.FindPetRecord("Whiskers", 2, nil)
 check(guidless ~= nil, "no GUID: found by name")
+-- 1.9.8: training a rank that isn't in the build plan asks first
+M.units.pet = { name = "Tabby", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.petSpells = {}; M.tp = { 60, 0 }
+M.fire("UNIT_PET", "player"); M.advance(2)
+M.services = {}
+add("Bite", 3, 17256, 16, 7); add("Bite", 4, 17257, 24, 10); add("Great Stamina", 2, 4188, 12, 10)
+M.filters = { used = false, available = true, unavailable = true }
+tf:Show(); M.scroll = 0; M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+P.Clear(); P.Toggle(bite.rankBy[3]); M.advance(0.3)
+local function trainReady(a, r)
+  ns.UI.Select(a, r); M.advance(0.5)
+  press(); M.advance(0.5) -- select
+end
+trainReady(bite, bite.rankBy[4])
+check(ns.T.state == "offplan" and btn:GetText():find("(not in plan)", 1, true) and btn:GetAttribute("clickbutton") == nil,
+  "Bite 4 above the planned Bite 3: Train reads 'not in plan' and trains nothing: " .. tostring(btn:GetText()))
+local warn, warnBtn = ns.T.PlanWarning()
+M.trained = nil
+press(); M.advance(0.3)
+warn, warnBtn = ns.T.PlanWarning()
+check(warn and warn:IsShown() and warnBtn:IsShown() and M.trained == nil, "pressing it opens the warning; nothing trained")
+check(warn.text:GetText():find("stops at Bite 3") and warnBtn:GetAttribute("clickbutton") == ClassTrainerTrainButton,
+  "the warning names the planned rank; Train anyway presses Blizzard's Train: " .. warn.text:GetText())
+check(select(2, warnBtn:IsProtected()) == true, "Train anyway is a secure button")
+check(not warn:IsProtected(), "the warning frame itself isn't locked (the secure button isn't anchored to it)")
+warn.cancel._scripts.OnClick(warn.cancel); M.advance(0.3)
+check(not warn:IsShown() and not warnBtn:IsShown() and M.trained == nil, "Cancel: closed, nothing trained")
+press(); M.advance(0.3)
+secureClick(warnBtn); M.advance(0.5)
+check(M.trained == "Bite Rank 4" and not warn:IsShown(), "Train anyway: Bite 4 trained (" .. tostring(M.trained) .. ")")
+-- a skill that isn't in the plan at all
+trainReady(ns.byKey["Great Stamina"], ns.byKey["Great Stamina"].rankBy[2])
+press(); M.advance(0.3)
+check(warn:IsShown() and warn.text:GetText():find("isn't in Tabby's build plan"), "a skill not in the plan: " .. warn.text:GetText())
+warn.cancel._scripts.OnClick(warn.cancel); M.advance(0.3)
+-- in the plan: no warning
+P.Toggle(ns.byKey["Great Stamina"].rankBy[2]); M.advance(0.3)
+ns.T.UpdateTrainButton(); M.advance(0.3)
+check(ns.T.state == "train" and not btn:GetText():find("not in plan", 1, true), "planned: plain Train: " .. tostring(btn:GetText()))
+-- no plan: no warning
+P.Clear(); M.advance(0.3); ns.T.UpdateTrainButton(); M.advance(0.3)
+check(ns.T.state == "train", "no plan: no warning")
+-- closing Beast Training closes the warning
+P.Toggle(bite.rankBy[3]); trainReady(ns.byKey["Great Stamina"], ns.byKey["Great Stamina"].rankBy[2]); press(); M.advance(0.3)
+check(warn:IsShown(), "warning open")
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+check(not warn:IsShown() and not warnBtn:IsShown(), "closing Beast Training closes the warning")
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

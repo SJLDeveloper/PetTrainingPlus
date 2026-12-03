@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.7** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.8** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -396,6 +396,15 @@ attaches to its right edge, and one border is drawn behind both windows:
     untainted (`T.WindowSelects`, using `issecurevariable`), and the pet can afford it.
   - PostClick checks after 0.3 s. A Select that didn't take shows "Press again". After a Train: re-read the pet, re-scan,
     then `T.AfterTrain`.
+- **Not in the build plan** (v1.9.8, Shannon): with a plan, a Train for a rank the plan doesn't include (a skill not
+  in it, or a rank above the planned one; `T.OffPlan`) doesn't train. The button reads "Train <rank> (not in plan)"
+  with no click target (`T.state = "offplan"`), and pressing it opens `PetTrainingPlusPlanWarning`, which names the
+  skill and the planned rank. Its **"Train anyway"** is a secure button (`PetTrainingPlusPlanWarningTrain`,
+  `clickbutton` = Blizzard's Train) on UIParent, anchored to the screen at the warning's left button position, never
+  to the warning (§3, anchoring protects). "Cancel" or Esc closes it. Train anyway then runs the usual verify and
+  advance (`T.AfterPress`). It closes when Beast Training closes or a fight starts (the secure button goes to alpha 0
+  until the fight ends). **Blizzard's own Train button can't warn:** stopping or delaying its click would taint
+  training. No plan, no warnings.
 - **The rank is off screen:** Blizzard's list is outlined with "Scroll down/up to <rank>", and the player scrolls it with
   the mouse wheel. The row is picked up as soon as it is drawn. This is the accepted cost of not being allowed to scroll.
 - **Blizzard's own pick on open** (v1.9.0): when Beast Training opens, Blizzard selects its first learnable row by
@@ -701,7 +710,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 311 checks at v1.9.7; all must pass before a push.
+- `lua5.1 tests/run.lua`. 323 checks at v1.9.8; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -767,6 +776,7 @@ and aims Train, one build per pet.
 | 1.9.5 | No limit on active abilities in the planner: the count only notes that the pet bar shows four | Shannon: a pet can have more than four active abilities, only the pet bar shows four. The four-active limit came from a guide and was never checked in game |
 | 1.9.6 | "Active" and "Passive" headings, no active count; Clear plan by clicking twice | Shannon: label them and go from there; Clear plan did nothing (it needed Shift) |
 | 1.9.7 | Match pet records by GUID first; the name is a fallback that never takes a record with another GUID | a pet renamed to another pet's name took that pet's record and plan; Forever keeps GUIDs (Shannon) |
+| 1.9.8 | Warn before training a rank not in the build plan; the warning's "Train anyway" is itself a secure Train | Shannon's request; an ordinary popup button can't train, and Blizzard's own Train can't be intercepted |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

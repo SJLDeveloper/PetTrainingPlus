@@ -222,6 +222,7 @@ function T.EndBeast()
   restoreFilters()
   driver:Hide()
   T.SetSecure(nil)
+  T.HidePlanWarning()
   if ns.UI and ns.UI.OnTrainerClosed then ns.UI.OnTrainerClosed() end
   ns.Changed()
 end
@@ -422,6 +423,12 @@ function T.CreateSecureButtons(parent)
   actionBtn:HookScript("PostClick", function()
     local pressed = T.mode
     if not T.beast then return end
+    -- a rank that isn't in the build plan: this press trained nothing (no click target); ask first (v1.9.8)
+    if T.state == "offplan" then T.ShowPlanWarning(); return end
+    T.AfterPress(pressed)
+  end)
+  -- (the verify-and-advance step after a Select or Train press, shared with the plan warning's "Train anyway")
+  function T.AfterPress(pressed)
     ns.After(VERIFY_DELAY, function()
       if ns.InCombat() or not T.target then return end
       if pressed == "select" then
@@ -441,7 +448,7 @@ function T.CreateSecureButtons(parent)
       end
       T.UpdateTrainButton()
     end)
-  end)
+  end
   actionBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if T.beast then
@@ -599,7 +606,13 @@ function T.UpdateTrainButton(fromClick)
     if T.mode == "train" then
       local tb = trainButton()
       actionBtn:SetAttribute("clickbutton", tb)
-      if tb and tb:IsEnabled() then
+      local off = tb and tb:IsEnabled() and T.OffPlan(t.r)
+      if off then
+        -- not in the build plan: this button trains nothing, it opens the warning (whose "Train anyway" trains)
+        actionBtn:SetAttribute("clickbutton", nil)
+        label, enabled = "Train " .. nm .. " (not in plan)", true
+        T.state = "offplan"
+      elseif tb and tb:IsEnabled() then
         label, enabled = "Train " .. nm, true
         T.state = "train"
       else
@@ -671,6 +684,101 @@ function T.UpdateTrainButton(fromClick)
   if enabled then actionBtn:Enable() else actionBtn:Disable() end
   if ns.UI and ns.UI.OnTrainState then ns.UI.OnTrainState() end
 end
+
+-- ------------------------------------------------------------------ the build plan warning (v1.9.8)
+-- Training a rank the pet's build plan doesn't include (a skill not in it, or a rank above the planned one) asks
+-- first. Only with a plan; Blizzard's own Train button can't be stopped (that would taint it), only ours.
+-- Returns "skill" or "higher" (and the planned rank), or nil when it's in the plan or there is no plan.
+function T.OffPlan(r)
+  local rec = ns.pet and ns.pet.rec
+  local plan = rec and rec.plan
+  if not (plan and plan.ranks and next(plan.ranks)) then return nil end
+  local planned = plan.ranks[r.a.key]
+  if not planned then return "skill" end
+  if r.r > planned then return "higher", planned end
+  return nil
+end
+
+local warn, warnBtn
+local function buildWarning()
+  if warn then return end
+  warn = CreateFrame("Frame", "PetTrainingPlusPlanWarning", UIParent, "BackdropTemplate")
+  warn:SetSize(380, 130)
+  warn:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+  warn:SetFrameStrata("FULLSCREEN_DIALOG")
+  warn:EnableMouse(true)
+  if warn.SetBackdrop then
+    warn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+      insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    warn:SetBackdropColor(.06, .05, .04, .97)
+    warn:SetBackdropBorderColor(1, .5, .3, 1)
+  end
+  warn.title = warn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  warn.title:SetPoint("TOP", 0, -12)
+  warn.title:SetText("Not in the build plan")
+  warn.text = warn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  warn.text:SetPoint("TOPLEFT", 16, -38)
+  warn.text:SetPoint("TOPRIGHT", -16, -38)
+  warn.text:SetJustifyH("CENTER")
+  warn.cancel = CreateFrame("Button", nil, warn, "UIPanelButtonTemplate")
+  warn.cancel:SetSize(140, 24)
+  warn.cancel:SetPoint("BOTTOM", warn, "BOTTOM", 80, 14)
+  warn.cancel:SetText("Cancel")
+  warn.cancel:SetScript("OnClick", function() warn:Hide() end)
+  warn:Hide()
+  table.insert(UISpecialFrames, "PetTrainingPlusPlanWarning") -- Esc cancels
+  -- "Train anyway": a secure click on Blizzard's Train. On UIParent and anchored to the screen at the same spot as the
+  -- warning's left button, never to the warning (anchoring a secure frame protects its anchor in combat; v1.8.2).
+  warnBtn = CreateFrame("Button", "PetTrainingPlusPlanWarningTrain", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  warnBtn:SetSize(140, 24)
+  warnBtn:SetPoint("CENTER", UIParent, "CENTER", -80, 120 - 65 + 14 + 12)
+  warnBtn:SetFrameStrata("FULLSCREEN_DIALOG")
+  warnBtn:SetFrameLevel(warn:GetFrameLevel() + 10)
+  warnBtn:RegisterForClicks(CLICK_HALF)
+  warnBtn:SetAttribute("type", "click")
+  warnBtn:SetText("Train anyway")
+  warnBtn:HookScript("PostClick", function()
+    warn:Hide()
+    if T.beast then T.AfterPress("train") end
+  end)
+  warnBtn:Hide()
+  warn:SetScript("OnHide", function()
+    if ns.InCombat() then warnBtn:SetAlpha(0); T.warnPending = true else warnBtn:Hide() end
+  end)
+end
+
+function T.ShowPlanWarning()
+  local t = T.target
+  if not (t and T.beast) then return end
+  if ns.InCombat() then return end
+  buildWarning()
+  local r = t.r
+  local off, planned = T.OffPlan(r)
+  if not off then return end
+  local pet = (ns.pet and ns.pet.name) or "Your pet"
+  local nm = ns.AbilityName(r.a)
+  if off == "higher" then
+    warn.text:SetText(("%s's build plan stops at %s %d. Train %s %d anyway?"):format(pet, nm, planned, nm, r.r))
+  else
+    warn.text:SetText(("%s isn't in %s's build plan. Train %s %d anyway?"):format(nm, pet, nm, r.r))
+  end
+  warnBtn:SetAttribute("clickbutton", trainButton())
+  warnBtn:SetAlpha(1)
+  warn:Show()
+  warnBtn:Show()
+  T.warnShown = true
+end
+
+function T.HidePlanWarning()
+  if warn and warn:IsShown() then warn:Hide() end
+end
+function T.PlanWarning() return warn, warnBtn end
+
+-- a fight starts: close the warning (its secure button goes invisible until the fight ends)
+ns.On("PLAYER_REGEN_DISABLED", function() T.HidePlanWarning() end)
+ns.On("PLAYER_REGEN_ENABLED", function()
+  if T.warnPending and warnBtn then T.warnPending = nil; warnBtn:Hide(); warnBtn:SetAlpha(1) end
+end)
 
 -- Points the close button at Blizzard's (nil: no trainer).
 function T.SetSecure(on)

@@ -12,6 +12,12 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.8 (2026-12-03)
+
+- **Plan warning.** With a build plan, Pet Training+'s Train button asks before training a skill that isn't in the
+  plan or a rank above the planned one: click **Train anyway** to go ahead, or Cancel. (Blizzard's own Train button
+  in the Beast Training list can't ask.)
+
 ## 1.9.7 (2026-12-03)
 
 - **Fixed:** renaming a pet to the name of another of your pets made it take over that pet's build plan and history.
