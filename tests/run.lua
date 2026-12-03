@@ -1000,28 +1000,37 @@ P.Toggle(bite.rankBy[3]); P.Toggle(ns.byKey.Growl.rankBy[2]); P.Toggle(ns.byKey.
 P.Toggle(ns.byKey["Great Stamina"].rankBy[3])
 check(P.ActiveCount() == 4, "Claw, Bite, Growl, Cower: 4 active (Great Stamina passive)")
 ns.UI.Show(); ns.UI.ToggleTray(true); M.advance(0.3)
-check(tray.active:GetText():find("Active abilities: 4 ") and not tray.active:GetText():find("pet bar"), "tray: " .. tray.active:GetText())
+check(tray.active:GetText():find("ranks? to buy") and not tray.active:GetText():find("Active"), "tray: no active count, just ranks to buy: " .. tray.active:GetText())
 -- 1.9.5: a pet can have more than four active abilities (its pet bar shows four): a fifth can be planned
 local dash = ns.byKey.Dash
 check(P.Toggle(dash.rankBy[1]) and P.ActiveCount() == 5, "Dash: a fifth active ability can be planned")
 M.advance(0.3)
-check(tray.active:GetText():find("Active abilities: 5 %(the pet bar shows 4%)"), "the count notes the pet bar's four slots: " .. tray.active:GetText())
 local dashRow, divAt
 local shown = {}
 for _, c in ipairs(tray._children) do if rawget(c, "pills") and c:IsShown() then shown[#shown + 1] = c end end
 -- (rows are created top to bottom)
 local seenPassive, activeAfterPassive = false, false
+check(shown[1] and rawget(shown[1], "divider") and shown[1].divLabel:GetText() == "Active", "the list starts with an Active heading")
 for i, c in ipairs(shown) do
-  if rawget(c, "divider") then divAt = i
+  if rawget(c, "divider") and i > 1 then divAt = i
   elseif rawget(c, "a") then
     if P.IsPassive(c.a) then seenPassive = true elseif seenPassive then activeAfterPassive = true end
     if c.a == dash then dashRow = c end
   end
 end
-check(divAt and divAt > 1 and shown[divAt].line:IsShown() and not rawget(shown[divAt - 1], "divider") and P.IsPassive(rawget(shown[divAt + 1], "a"))
+check(divAt and divAt > 1 and shown[divAt].divLabel:GetText() == "Passive" and shown[divAt].line:IsShown() and not rawget(shown[divAt - 1], "divider") and P.IsPassive(rawget(shown[divAt + 1], "a"))
   and not P.IsPassive(rawget(shown[divAt - 1], "a")) and not activeAfterPassive, "tray: active abilities, a line, then passive ones")
 check(dashRow and dashRow.pills[1]:GetAlpha() == 1 and dashRow.pills[2]:GetAlpha() == 1, "no greying for a fifth active ability")
 check(rawget(ns.UI.frame.skills, "filterButtons") == nil, "the Known only filter is gone")
+-- 1.9.6: Clear plan clears on a second click (no Shift needed); one click alone doesn't
+local clr = tray.clear
+clr._scripts.OnClick(clr); M.advance(0.3)
+check(P.HasPlan() and clr.label:GetText() == "Click again to clear", "Clear plan, first click: asks to click again")
+M.advance(5)
+check(P.HasPlan() and clr.label:GetText() == "Clear plan", "no second click: nothing cleared, label back")
+clr._scripts.OnClick(clr); M.advance(0.5); clr._scripts.OnClick(clr); M.advance(0.3)
+check(not P.HasPlan() and next(P.Get().ranks) == nil and P.Current(claw) == 2, "two clicks: plan cleared (what the pet knows stays)")
+P.Toggle(c4); P.Toggle(dash.rankBy[1]); M.advance(0.3)
 P.Toggle(dash.rankBy[1]); M.advance(0.3)
 local clawRow
 for _, c in ipairs(tray._children) do if c.a == claw then clawRow = c end end

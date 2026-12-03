@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.5** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.6** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -589,9 +589,9 @@ and aims Train, one build per pet.
   defaults to `P.MaxPetLevel()` (`GetMaxPlayerLevel()`, else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's
   level, cap] and [1, 6], and stores the defaults as nil.
 - **Active abilities:** pet trainer skills are passive except Growl (`P.IsPassive`). **A pet can know any number of
-  active abilities; its pet bar shows only four** (`P.BAR_SLOTS`; Shannon's pet has more than four). `P.ActiveCount`
-  counts what the pet has plus what the plan adds, and the tray shows "Active abilities: n", adding "(the pet bar
-  shows 4)" above four. Nothing is blocked. (ConquestCapped's guide says a pet "can know only four active abilities
+  active abilities; its pet bar shows only four** (Shannon's pet has more than four). The tray simply lists them under
+  an "Active" heading and the rest under "Passive" (v1.9.6, Shannon: no count or note needed). Nothing is blocked.
+  (`P.ActiveCount` remains as a helper, unused by the tray.) (ConquestCapped's guide says a pet "can know only four active abilities
   at once"; that is wrong for Forever. v1.9.3-1.9.4 followed it, v1.9.4 even greyed out and refused a fifth; removed
   in v1.9.5. Don't reintroduce a limit.) Passive skills' names are grey in the tray.
 - `P.UpgradeCost(a)`: a planned upgrade's cost (planned rank's TP minus the current rank's); the tray's cost column
@@ -622,10 +622,12 @@ and aims Train, one build per pet.
   framed border (`UI.SetFramed`) reaches round it. On its own, opening it moves the window left if the tray would run
   off screen.
 - Contents: pet name; target pet level and loyalty steppers; budget bar (planned / budget TP, red when over); "Now: Lv,
-  TP total, spent, free"; "Active abilities n/4 · n ranks to buy"; a row per learnable skill, **active abilities first,
-  then a line labelled "Passive", then the passive ones** (v1.9.4; the divider is an item in the row list, so it
-  scrolls with them); each row has icon, name, rank boxes and cost; mouse wheel scrolls; "Next: <skill> <rank> (TP)"
-  button; "Clear plan" (shift-click).
+  TP total, spent, free"; "n ranks to buy"; a row per learnable skill under two headings, **"Active" then "Passive"**,
+  each a label over a line (v1.9.4-1.9.6; headings are items in the row list, so they scroll with it); each row has
+  icon, name, rank boxes and cost; mouse wheel scrolls; "Next: <skill> <rank> (TP)" button; **"Clear plan": the
+  first click turns it into "Click again to clear" for 4 s, the second clears every planned rank** (what the pet
+  knows, and the target, stay). Until v1.9.5 it needed Shift held, which nothing on screen said (Shannon: "does
+  nothing").
 - **Click a rank** (`UI.PlanClick`): plan it (or drop it), then `UI.Select` the rank to buy now towards it (or the
   rank itself), which aims Train at it while Beast Training is open. Right-click: Forever Bestiary.
 
@@ -694,7 +696,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 305 checks at v1.9.5; all must pass before a push.
+- `lua5.1 tests/run.lua`. 307 checks at v1.9.6; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -758,6 +760,7 @@ and aims Train, one build per pet.
 | 1.9.4 | Planner: active abilities first, a line, passive below; a fifth active ability is greyed out and refused | Shannon's request |
 | 1.9.4 | Remove the "All ranks / Known only" filter | Shannon: no use any more alongside the rank colours and the planner |
 | 1.9.5 | No limit on active abilities in the planner: the count only notes that the pet bar shows four | Shannon: a pet can have more than four active abilities, only the pet bar shows four. The four-active limit came from a guide and was never checked in game |
+| 1.9.6 | "Active" and "Passive" headings, no active count; Clear plan by clicking twice | Shannon: label them and go from there; Clear plan did nothing (it needed Shift) |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

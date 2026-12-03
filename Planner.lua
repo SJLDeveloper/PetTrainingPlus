@@ -25,10 +25,9 @@ function P.TotalTP(level, loyalty)
   return level * (loyalty - 1)
 end
 
--- Pet trainer skills are passive except Growl. A pet can know any number of active abilities, but its pet bar shows
--- only four (v1.9.5, Shannon's pet has more; ConquestCapped's guide said "only four at once", and v1.9.4 wrongly
--- blocked a fifth). The planner just counts them.
-P.BAR_SLOTS = 4
+-- Pet trainer skills are passive except Growl; the tray lists active and passive abilities apart. A pet can know any
+-- number of active abilities (Shannon's pet has more than four; ConquestCapped's guide says "only four at once", and
+-- v1.9.4 wrongly blocked a fifth): no limit.
 function P.IsPassive(a)
   return a.kind == "general" and a.key ~= "Growl"
 end

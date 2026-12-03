@@ -94,7 +94,6 @@ local function makeRow(parent, i)
   row.line:SetPoint("RIGHT", -2, -2)
   row.divLabel = h.fs(row, "GameFontDisableSmall", "LEFT")
   row.divLabel:SetPoint("BOTTOMLEFT", row.line, "TOPLEFT", 0, 2)
-  row.divLabel:SetText("Passive")
   row.line:Hide()
   row.divLabel:Hide()
   return row
@@ -170,17 +169,31 @@ function UI.BuildTray(f)
     GameTooltip:SetText("Next to buy")
     GameTooltip:AddLine("The next rank in this build that your pet can train now. Click to select it; with Beast Training open, Train is aimed at it.", 1, 1, 1, true)
   end)
-  tray.clear = h.textButton(tray, "Clear plan", 90, 20)
+  -- Clear plan: click twice (v1.9.6; it used to need Shift, which nothing on screen said)
+  tray.clear = h.textButton(tray, "Clear plan", 130, 20)
   tray.clear:SetPoint("BOTTOMLEFT", 12, 10)
-  tray.clear:SetScript("OnClick", function() if IsShiftKeyDown and IsShiftKeyDown() then P.Clear() end end)
+  local armedAt
+  tray.clear:SetScript("OnClick", function(self)
+    if armedAt and GetTime() - armedAt < 4 then
+      armedAt = nil
+      self.label:SetText("Clear plan")
+      P.Clear()
+    else
+      armedAt = GetTime()
+      self.label:SetText("Click again to clear")
+      ns.After(4, function()
+        if armedAt and GetTime() - armedAt >= 4 then armedAt = nil; self.label:SetText("Clear plan") end
+      end)
+    end
+  end)
   h.tooltipFor(tray.clear, function()
     GameTooltip:SetText("Clear plan")
-    GameTooltip:AddLine("Shift-click to remove every planned rank for this pet.", 1, 1, 1, true)
+    GameTooltip:AddLine("Removes every planned rank for this pet (what it already knows stays). Click twice.", 1, 1, 1, true)
   end)
   tray.hint = h.fs(tray, "GameFontDisableSmall", "LEFT")
   tray.hint:SetPoint("LEFT", tray.clear, "RIGHT", 8, 0)
   tray.hint:SetPoint("RIGHT", tray, "RIGHT", -12, 0)
-  tray.hint:SetText("Click a higher rank to plan it, again to drop it.")
+  tray.hint:SetText("Click a rank to plan it, again to drop it.")
   tray.empty = h.fs(tray, "GameFontDisable", "CENTER")
   tray.empty:SetPoint("TOPLEFT", 20, -TOP_ROWS - 20)
   tray.empty:SetPoint("RIGHT", tray, "RIGHT", -20, 0)
@@ -276,10 +289,8 @@ function UI.RefreshPlan()
   local nowTotal, free = pet.tpTotal, pet.tpFree
   tray.now:SetText(("Now: Lv %s · %s TP total, %s spent, %s free"):format(pet.level or "?",
     nowTotal or "?", pet.tpSpent or "?", free or "?"))
-  -- active abilities in the build (pet trainer skills are passive, except Growl); the pet bar shows four of them
-  local act = P.ActiveCount(plan)
-  tray.active:SetText(("|cffccccccActive abilities: %d%s · %d rank%s to buy|r"):format(act,
-    act > P.BAR_SLOTS and (" (the pet bar shows " .. P.BAR_SLOTS .. ")") or "", P.Remaining(plan), P.Remaining(plan) == 1 and "" or "s"))
+  local rem = P.Remaining(plan)
+  tray.active:SetText(("|cffcccccc%d rank%s to buy|r"):format(rem, rem == 1 and "" or "s"))
 
   -- next to buy
   local nb = P.NextBuy()
@@ -300,15 +311,16 @@ function UI.RefreshPlan()
     if P.IsPassive(a) then passive[#passive + 1] = a else active[#active + 1] = a end
   end
   items = {}
+  if #active > 0 then items[#items + 1] = { divider = true, label = "Active" } end
   for _, a in ipairs(active) do items[#items + 1] = a end
-  if #active > 0 and #passive > 0 then items[#items + 1] = { divider = true } end
+  if #passive > 0 then items[#items + 1] = { divider = true, label = "Passive" } end
   for _, a in ipairs(passive) do items[#items + 1] = a end
   local maxOff = math.max(0, #items - #rows)
   if offset > maxOff then offset = maxOff end
   for i, row in ipairs(rows) do
     local a = items[i + offset]
     local divider = a and a.divider
-    if divider then a = nil end
+    if divider then row.divLabel:SetText(a.label); a = nil end
     row.a = a
     row.divider = divider
     row.line:SetShown(divider and true or false)
