@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2 (2026-12-03)
+
+- **Fixed:** closing Beast Training during combat left Pet Training+ on screen with an X that did nothing until a
+  `/reload`. The window can now always be closed, in combat or out.
+
 ## 1.8.1 (2026-11-23): first public release
 
 WoW Pet Training+ replaces the hunter Beast Training window in WoW: Forever.

@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.8.1** (first public release, tagged `v1.8.1`) · last updated 2026-11-23.
+**Current version: 1.8.2** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -121,6 +121,12 @@ guessing at frame names or behaviour:
 - **What works:** a `SecureActionButtonTemplate` button with `type="click"`. Press 1 has `clickbutton` = the row and
   selects it untainted; press 2 has `clickbutton` = `ClassTrainerTrainButton` and trains it.
 - `issecurevariable(ClassTrainerFrame, "selectedService")` tells whether the window's selection is still clean.
+- **Anchoring protects (v1.8.2).** Any frame a secure frame is anchored to becomes protected, and so does everything
+  that frame is anchored to, down the chain. In combat a protected frame can't be shown, hidden, moved or rescaled.
+  Until v1.8.1 the secure buttons were anchored to our window (and our window to Blizzard's), so in combat both windows
+  were locked: closing Beast Training mid-fight left Pet Training+ on screen, and its secure X still pointed at
+  Blizzard's closed window, dead until `/reload` (Shannon, Dec 3; `PetTrainingPlusFrame:IsProtected()` printed `true`
+  in combat). **Never anchor a secure frame to our window or to Blizzard's.** See §7.
 
 ### Proven impossible on Forever (don't retry)
 Drawing Blizzard's list without its window. v1.4.0–1.4.3 tried four ways:
@@ -379,6 +385,12 @@ attaches to its right edge, and one border is drawn behind both windows:
   rank, and aims Train at it.
 - Direct select (v1.3.2, `T.TryDirect`, `SelectTrainerService` then waiting for `TRAINER_DESCRIPTION_UPDATE`) is still in
   the code, but skips itself after two "no event" results. It never works on Forever.
+- **Placement (v1.8.2):** both secure buttons are parented and anchored to UIParent at the window's screen position
+  (`anchorSecure`: the Train button at the window's bottom-right −12/+10, the X on the centre of `f.close`; same scale
+  as the window). A tracker frame (child of the window, so it runs only while shown) re-places them whenever the
+  window's edges or scale change, out of combat. If the window hides in combat, the buttons go to alpha 0 (allowed in
+  combat) and are hidden properly at `PLAYER_REGEN_ENABLED`, which now always re-runs `placeSecure` (re-aiming the X
+  with `T.SetSecure`).
 - `closeBtn` (`PetTrainingPlusCloseTrainer`) is a plain SecureActionButtonTemplate with the minimize-button textures over
   our X, clicking Blizzard's close button. `UIPanelCloseButton` can't be used: its own OnClick replaces the secure click.
 
@@ -604,7 +616,7 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 230 checks at v1.8.1; all must pass before a push.
+- `lua5.1 tests/run.lua`. 243 checks at v1.8.2; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -612,7 +624,10 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
   - `SelectTrainerService`, `issecurevariable`;
   - units, the pet spellbook, TP;
   - `C_PetInfo` loyalty and happiness;
-  - texture colours (`Get/SetColorTexture`) and text alignment (`Get/SetJustifyH`).
+  - texture colours (`Get/SetColorTexture`) and text alignment (`Get/SetJustifyH`);
+  - **protection** (v1.8.2): `IsProtected()` follows WoW's rule (secure templates, plus every frame a protected frame
+    is anchored to, down the chain; all anchors are recorded), and in combat `Show`, `Hide`, `SetPoint`,
+    `ClearAllPoints` and `SetScale` on a protected frame are blocked and counted in `M.blocked` / `M.blockedLast`.
 - Mock quirks to remember:
   - Missing keys return no-op functions, so the code uses `rawget` and `type(x) == "table"` checks.
   - `x and unpack()` truncates multiple returns.
@@ -653,12 +668,36 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 | 1.8.0 | Loyalty countdown as a bar centred on the pet line, filling behind its text; gold "Loyalty Increase Imminent!" in the last 5 s; hidden at Best Friend | Shannon's request, ahead of a possible release |
 | 1.8.1 | No pet record during a tame; retire records whose GUID a new tame takes over | a new "Cat" was filed under an old "Cat": no origin, no level-1 meter |
 | 1.8.1 | **First public release** (CurseForge), shipped as tested; level-1 loyalty estimate left at 18,000 shipped | Shannon: ship now, refine later. Level 1 varies (14,060–17,005 on clean tames), noted as a known limitation |
+| 1.8.2 | Secure buttons anchored to the screen, following the window; hidden by alpha in combat; re-placed after every fight | anchored to the window they locked both windows in combat: Pet Training+ couldn't be closed after Beast Training closed mid-fight |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
 
 ## 15. Open items
 
+### Queued for the next build (not yet built)
+- **Offline loyalty.** Hyena #2 Unruly → Submissive (Nov 23–24, method 2): **26,920** rate-seconds counted against the
+  36,000 model (−25%), with 3,999 s resting, 5,345 s summoned and 109,907 s on the clock (overnight logout). Hyena #1
+  Faithful → Best Friend was also short (86,200 vs 90,000) across an overnight logout. Two explanations:
+  - resting builds loyalty slowly: implied 11% and 18% of normal (inconsistent);
+  - **logged-out time builds a little: implied 0.43% and 0.56% of normal (consistent; Shannon's pick).**
+  Plan:
+  1. Record offline time per level (the time between the last sample before logout and the first after login),
+     separate from in-session gaps.
+  2. Once a clean level confirms the rate, credit about 0.5% × rate × offline seconds at login, so the bar jumps
+     forward. Fastest test: log out overnight mid-level with no resting beforehand.
+- **Unhappy time may not cost loyalty.** Level 1 → 2 on three clean tames: Wind Serpent #2 (Nov 24, pet level 28,
+  159 s unhappy) **7,690** rate-seconds in 719 s summoned; Wind Serpent #1 14,060 in 760 s (37 s unhappy); Hyena #2
+  17,005 in 908 s (25 s unhappy). The rate-seconds vary 2.2×, the time only 1.26× (12–15 min), and the most unhappy pet
+  scored lowest. Suggests negative rates don't subtract (or not at face value), and level 1 is about 12–15 min of
+  summoned time. Plan: record positive and negative rate-seconds separately (`posSec`, `negSec`) and the time at each
+  happiness level, then test time-only, positive-only and net models against all levels.
+- Level 1 shipped value: decide after the above (time-based ~13 min, ≈ 16,000 at rate 20, vs today's 18,000). Note
+  your own estimate currently averages the three rate-second values (~12,900), pulled down by the unhappy start.
+
+- In-game check of v1.8.2: in combat with Beast Training open, `/run print(PetTrainingPlusFrame:IsProtected(),
+  ClassTrainerFrame:IsProtected())` should print `false false`; closing Beast Training mid-fight should close Pet
+  Training+; and the Train button and X should sit in place and follow the window when dragged.
 - In-game check of the v1.8.0 loyalty bar: that it fits between the pet details and the TP count with a long pet
   name, and how the gold state reads.
 - In-game checks still to report back: the v1.5.0 framed border spacing, v1.5.1 ESC linking, v1.6.x colours and stripes,

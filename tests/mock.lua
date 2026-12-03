@@ -66,8 +66,33 @@ function CreateFrame(kind, name, parent, template)
   table.insert(allFrames, f)
   return f
 end
-function Frame:Show() local was = self:IsShown(); self._shown = true; if not was and self._scripts.OnShow then self._scripts.OnShow(self) end end
-function Frame:Hide() local was = self._shown; self._shown = false; if was and self._scripts.OnHide then self._scripts.OnHide(self) end end
+-- Protection, as WoW does it: a secure template is protected; so is any frame a protected frame is anchored to,
+-- directly or through a chain. In combat, protected frames can't be shown, hidden, moved or rescaled: the call is
+-- blocked (M.blocked counts them).
+local function anchorsOf(fr) return rawget(fr, "_anchors") or {} end
+function Frame:IsProtected()
+  local function explicit(fr) local t = rawget(fr, "_template"); return type(t) == "string" and t:find("Secure") ~= nil end
+  if explicit(self) then return true, true end
+  local seen, frontier = {}, {}
+  for _, fr in ipairs(allFrames) do if explicit(fr) then frontier[#frontier + 1] = fr; seen[fr] = true end end
+  while #frontier > 0 do
+    local fr = table.remove(frontier)
+    for _, a in ipairs(anchorsOf(fr)) do
+      if a == self then return true, false end
+      if type(a) == "table" and not seen[a] then seen[a] = true; frontier[#frontier + 1] = a end
+    end
+  end
+  return false, false
+end
+local function blocked(fr, what)
+  if M.combat and fr:IsProtected() then
+    M.blocked = (M.blocked or 0) + 1
+    M.blockedLast = (rawget(fr, "_name") or tostring(fr)) .. ":" .. what
+    return true
+  end
+end
+function Frame:Show() if blocked(self, "Show") then return end local was = self:IsShown(); self._shown = true; if not was and self._scripts.OnShow then self._scripts.OnShow(self) end end
+function Frame:Hide() if blocked(self, "Hide") then return end local was = self._shown; self._shown = false; if was and self._scripts.OnHide then self._scripts.OnHide(self) end end
 function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
 function Frame:IsShown() return self._shown end
 function Frame:IsVisible()
@@ -95,7 +120,16 @@ function Frame:IsObjectType(t) return self._kind == t end
 function Frame:GetChildren() return unpack(self._children) end
 function Frame:GetRegions() return unpack(self._regions) end
 function Frame:GetPoint() local p = rawget(self, "_point"); if p then return unpack(p) end end
-function Frame:SetPoint(...) self._point = { ... } end
+function Frame:SetPoint(...)
+  if blocked(self, "SetPoint") then return end
+  self._point = { ... }
+  local rel = select(2, ...)
+  if type(rel) == "string" then rel = _G[rel] end
+  if type(rel) ~= "table" then rel = rawget(self, "_parent") end
+  local list = rawget(self, "_anchors") or {}
+  if rel then list[#list + 1] = rel end
+  self._anchors = list
+end
 function Frame:CreateTexture() local t = setmetatable({ _kind = "Texture", _shown = true, _scripts = {}, _parent = self }, Frame); return t end
 function Frame:CreateFontString()
   local t = setmetatable({ _kind = "FontString", _shown = true, _scripts = {}, _text = "", _parent = self }, Frame)
@@ -113,7 +147,7 @@ function Frame:IsEnabled() return self._enabled ~= false end
 function Frame:Enable() self._enabled = true end
 function Frame:Disable() self._enabled = false end
 function Frame:GetHeight() return rawget(self, "_h") or 900 end
-function Frame:SetScale(v) self._scale = v end
+function Frame:SetScale(v) if blocked(self, "SetScale") then return end self._scale = v end
 function Frame:GetScale() return rawget(self, "_scale") or 1 end
 function Frame:SetIgnoreParentAlpha(v) self._ignoreParentAlpha = v end
 function Frame:IsIgnoringParentAlpha() return rawget(self, "_ignoreParentAlpha") or false end
@@ -127,7 +161,7 @@ function Frame:GetEffectiveScale() return rawget(self, "_eff") or 1 end
 function Frame:GetWidth() return rawget(self, "_w") or 100 end
 function Frame:SetWidth(v) self._w = v end
 function Frame:SetSize(w, h) self._w, self._h = w, h end
-function Frame:ClearAllPoints() self._point = nil end
+function Frame:ClearAllPoints() if blocked(self, "ClearAllPoints") then return end self._point = nil; self._anchors = nil end
 function Frame:IsMovable() return rawget(self, "_movable") or false end
 function Frame:GetID() return rawget(self, "_id") or 0 end
 function Frame:SetID(v) self._id = v end

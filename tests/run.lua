@@ -776,5 +776,52 @@ M.advance(70)
 M.units.pet = { name = "Whiskers", level = 22, guid = "Pet-0-1-2-3-165189-0400E1", fam = 2, famName = "Cat" }
 M.fire("UNIT_PET", "player"); M.advance(2)
 check(ns.pet.rec and ns.pet.rec.name == "Whiskers", "a stuck tame flag expires after a minute")
+-- 1.8.2: combat. WoW locks ("protects") any frame a secure button is anchored to; a locked window can't be closed in
+-- combat. Shannon: Beast Training closed mid-fight left Pet Training+ on screen with a dead X until /reload.
+local function secureClick(btn)
+  if btn._scripts.PreClick then btn._scripts.PreClick(btn) end
+  local cb = btn:GetAttribute("clickbutton")
+  if cb then cb:Click() end
+  if btn._scripts.PostClick then btn._scripts.PostClick(btn) end
+end
+local win = ns.UI.frame
+local act, sclose = ns.T.ActionButton(), ns.T.CloseTrainerButton()
+tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+check(win:IsShown() and ns.UI.attached and sclose:IsShown(), "combat: Beast Training open, Pet Training+ attached")
+M.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1)
+check(not win:IsProtected(), "in combat: Pet Training+ is not locked")
+check(not tf:IsProtected(), "in combat: Blizzard's window is not locked")
+M.blocked = 0
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+check(not win:IsShown(), "Beast Training closed mid-fight: Pet Training+ closes with it")
+check((M.blocked or 0) == 0, "nothing blocked (" .. tostring(M.blockedLast) .. ")")
+check(act:GetAlpha() == 0 and sclose:GetAlpha() == 0, "secure buttons go invisible until the fight ends")
+M.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+check(not act:IsShown() and not sclose:IsShown() and act:GetAlpha() == 1 and sclose:GetAlpha() == 1, "after the fight: secure buttons put away")
+check(not sclose:GetAttribute("clickbutton"), "after the fight: the secure X no longer points at Blizzard's closed window")
+-- a fight while both are open, then close after it with our X
+tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+M.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(3)
+M.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+secureClick(sclose); M.advance(0.5)
+check(not tf:IsShown() and not win:IsShown(), "after a fight our X closes both")
+-- on its own: the X and Esc work in combat
+ns.UI.Show(); M.advance(0.3)
+M.combat = true; M.fire("PLAYER_REGEN_DISABLED"); M.advance(1)
+win.close._scripts.OnClick(win.close); M.advance(0.3)
+check(not win:IsShown(), "on its own: the X closes it in combat")
+M.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(0.5)
+ns.UI.Show(); M.advance(0.3)
+win.close._scripts.OnClick(win.close); M.advance(0.3)
+check(not win:IsShown(), "on its own: the X closes it after a fight")
+-- the secure buttons follow the window when it moves
+ns.UI.Show(); M.advance(0.3)
+win._left, win._top = 300, 700; M.advance(0.3)
+local p = { act:GetPoint() }
+check(p[2] == UIParent and math.abs(p[4] - (win:GetRight() - 12)) < 0.01, "Train button follows the window (anchored to the screen)")
+win._left = 420; M.advance(0.3)
+p = { act:GetPoint() }
+check(math.abs(p[4] - (win:GetRight() - 12)) < 0.01, "and moves with it")
+ns.UI.Hide(true); M.advance(0.3)
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

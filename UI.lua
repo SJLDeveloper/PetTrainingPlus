@@ -1239,21 +1239,39 @@ function UI.ApplyScale()
   if f:IsShown() then UI.PlaceSecure() end
 end
 
+-- The secure buttons are anchored to the screen, never to the window (v1.8.2). WoW "protects" any frame a secure
+-- frame is anchored to, directly or through a chain: anchored to our window, they locked it in combat, and through it
+-- Blizzard's window, so neither could be closed mid-fight (and our secure X was left aimed at Blizzard's closed
+-- window). Instead they are placed at the window's screen position (same scale, both on UIParent) and re-placed
+-- whenever the window moves (secureTracker, below).
+local function anchorSecure(act, close)
+  local r, b = f:GetRight(), f:GetBottom()
+  if r and b then
+    act:ClearAllPoints()
+    act:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", r - 12, b + 10)
+  end
+  local cx, cy = f.close:GetCenter()
+  if cx and cy then
+    close:ClearAllPoints()
+    close:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+  end
+  UI.secureAt = { f:GetLeft(), f:GetTop(), f:GetRight(), f:GetBottom(), f:GetScale() }
+end
+
 local function placeSecure()
   if ns.InCombat() then UI.securePending = true; return end
   local act, close = T.CreateSecureButtons(f)
   -- the secure buttons sit on UIParent: same scale as the window
   act:SetScale(f:GetScale())
   close:SetScale(f:GetScale())
+  act:SetAlpha(1)
+  close:SetAlpha(1)
   -- always a layer above the window, which can be raised inside its own layer
   local strata = f:GetFrameStrata() == "DIALOG" and "FULLSCREEN" or "DIALOG"
   act:SetFrameStrata(strata)
   close:SetFrameStrata(strata)
-  act:ClearAllPoints()
-  act:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+  anchorSecure(act, close)
   act:SetFrameLevel(f:GetFrameLevel() + 30)
-  close:ClearAllPoints()
-  close:SetPoint("CENTER", f.close, "CENTER", 0, 0)
   close:SetFrameLevel(f:GetFrameLevel() + 30)
   local showing = f:IsShown()
   act:SetShown(showing)
@@ -1427,12 +1445,31 @@ function UI.Init()
   end)
   f:SetScript("OnHide", function()
     GameTooltip:Hide()
+    -- in combat the secure buttons can't be hidden: make them invisible until the fight ends (alpha is allowed)
+    if ns.InCombat() then
+      local act, close = T.ActionButton(), T.CloseTrainerButton()
+      if act then act:SetAlpha(0) end
+      if close then close:SetAlpha(0) end
+    end
     -- our window closed while Beast Training stays open: give the Blizzard window back
     if T.wrapped then T.Wrap(false) end
     placeSecure()
   end)
+  -- after every fight, put the secure buttons right whatever happened in it (v1.8.2: not only when something asked)
   ns.On("PLAYER_REGEN_ENABLED", function()
-    if UI.securePending then UI.securePending = nil; placeSecure() end
+    UI.securePending = nil
+    placeSecure()
+  end)
+  -- keep the secure buttons on the window as it moves or resizes (only while shown; never in combat)
+  local tracker = CreateFrame("Frame", nil, f)
+  tracker:SetScript("OnUpdate", function()
+    if ns.InCombat() then return end
+    local at = UI.secureAt
+    local l, t, r, b, sc = f:GetLeft(), f:GetTop(), f:GetRight(), f:GetBottom(), f:GetScale()
+    if not at or at[1] ~= l or at[2] ~= t or at[3] ~= r or at[4] ~= b or at[5] ~= sc then
+      local act, close = T.ActionButton(), T.CloseTrainerButton()
+      if act and close then anchorSecure(act, close) end
+    end
   end)
   restorePosition()
 end
