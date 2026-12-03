@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.2 (2026-12-03)
+
+- The build plan starts from what your pet already has: the TP it has spent counts against the budget, and a
+  planned upgrade costs only the difference from the rank it has.
+
 ## 1.8.2 (2026-12-03)
 
 - **Fixed:** closing Beast Training during combat left Pet Training+ on screen with an X that did nothing until a

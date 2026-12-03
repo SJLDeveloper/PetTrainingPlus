@@ -901,7 +901,7 @@ for _, c in ipairs(tray._children) do
   if c.a == bite then found = c end
 end
 check(found and found:IsShown(), "tray lists Bite for the cat")
-check(tray.bar.text:GetText():find("/ 360 TP planned"), "budget: " .. tray.bar.text:GetText())
+check(tray.bar.text:GetText():find("/ 360 TP %(%d+ spent %+ %d+ planned%)"), "budget: " .. tray.bar.text:GetText())
 check(tray.nextBtn.label:GetText():find("Next: "), "next to buy shown: " .. tray.nextBtn.label:GetText())
 -- click a rank in the tray: planned, and selected on the left (what to buy now towards it)
 local bp
@@ -922,7 +922,7 @@ local planned, unk = P.Cost()
 check(planned > 22, "planned ranks with known costs: " .. planned .. " TP")
 P.SetTarget(22, 1)
 M.advance(0.3)
-check(tray.over and tray.bar.text:GetText():find("over budget"), "over budget flagged: " .. tray.bar.text:GetText())
+check(tray.over and tray.bar.text:GetText():find("over"), "over budget flagged: " .. tray.bar.text:GetText())
 P.SetTarget(60, 6)
 -- after training: on to the next rank the plan buys
 ns.UI.AdvanceAfterTrain(ns.byKey.Growl.rankBy[1])
@@ -940,6 +940,28 @@ ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
 ns.UI.Show(); M.advance(0.3)
 ns.UI.frame.planBtn._scripts.OnClick(ns.UI.frame.planBtn); M.advance(0.3)
 check(not tray:IsShown() and not ns.db.opts.planOpen and ns.UI.TrayWidth() == 0, "Build plan button closes the tray")
+-- 1.9.2: the plan starts from what the pet has. Spent TP counts; an upgrade costs the difference; lower ranks
+-- can't be planned.
+local claw = ns.byKey.Claw
+local c2, c4 = claw.rankBy[2], claw.rankBy[4]
+M.units.pet = { name = "Tabby", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.petSpells = { c2.pet }
+M.tp = { 60, 17 }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.name == "Tabby" and P.Current(claw) == 2 and ns.pet.tpSpent == 17, "Tabby has Claw 2 and 17 TP spent")
+local t0, u0, s0 = P.Cost()
+check(t0 == 17 and s0 == 17, "empty plan: the build already costs the 17 TP spent")
+check(P.Toggle(claw.rankBy[1]) == false and P.Toggle(c2) == false and not P.HasPlan(), "Claw 1 and 2 (it has them): nothing to plan")
+P.Toggle(c4)
+local t1, u1 = P.Cost()
+local diff = (ns.RankTP(c4) or 0) - (ns.RankTP(c2) or 0)
+check(u1 == 0 and diff > 0 and t1 == 17 + diff, ("Claw 4 planned: 17 spent + %d (Claw 4 minus Claw 2) = %d"):format(diff, t1))
+check(P.Remaining() == 1 and P.HasPlan(), "one rank to buy")
+-- the pet trains Claw 4: the plan is done, nothing left to buy
+M.petSpells = { c4.pet }; M.tp = { 60, 17 + diff }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(P.Remaining() == 0 and not P.HasPlan() and P.PlannedRank(claw) == nil, "Claw 4 trained: nothing left to buy")
+M.tp = { 21, 0 }
 -- no pet: the tray says so
 ns.UI.ToggleTray(true)
 M.units.pet = nil; M.fire("UNIT_PET", "player"); M.advance(2)

@@ -167,7 +167,7 @@ function UI.BuildTray(f)
   tray.hint = h.fs(tray, "GameFontDisableSmall", "LEFT")
   tray.hint:SetPoint("LEFT", tray.clear, "RIGHT", 8, 0)
   tray.hint:SetPoint("RIGHT", tray, "RIGHT", -12, 0)
-  tray.hint:SetText("Click a rank to plan it, again to drop it.")
+  tray.hint:SetText("Click a higher rank to plan it, again to drop it.")
   tray.empty = h.fs(tray, "GameFontDisable", "CENTER")
   tray.empty:SetPoint("TOPLEFT", 20, -TOP_ROWS - 20)
   tray.empty:SetPoint("RIGHT", tray, "RIGHT", -20, 0)
@@ -255,12 +255,13 @@ function UI.RefreshPlan()
   bar.fill:SetColorTexture(over and .62 or .20, over and .14 or .45, over and .12 or .70, 1)
   bar.fill:SetWidth(math.max(1, ((bar:GetWidth() or 300) - 2) * frac))
   bar.fill:SetShown(frac > 0)
-  bar.text:SetText(("%d / %d TP planned%s%s"):format(cost, budget, unknown > 0 and (" (+" .. unknown .. " unknown)") or "",
-    over and "  ·  over budget" or ""))
+  local _, _, spent = P.Cost(plan)
+  bar.text:SetText(("%d / %d TP (%d spent + %d planned)%s%s"):format(cost, budget, spent, cost - spent,
+    unknown > 0 and (" +" .. unknown .. " ?") or "", over and "  ·  over" or ""))
   tray.over = over
   local nowTotal, free = pet.tpTotal, pet.tpFree
-  tray.now:SetText(("Now: Lv %s · %s TP total · %s free · %d planned to buy"):format(pet.level or "?",
-    nowTotal or "?", free or "?", P.Remaining(plan)))
+  tray.now:SetText(("Now: Lv %s · %s TP total, %s spent, %s free · %d to buy"):format(pet.level or "?",
+    nowTotal or "?", pet.tpSpent or "?", free or "?", P.Remaining(plan)))
 
   -- next to buy
   local nb = P.NextBuy()
@@ -286,7 +287,8 @@ function UI.RefreshPlan()
       row:Show()
       row.icon:SetTexture(a.icon or 134400)
       row.name:SetText(nameOf(a))
-      local pr = P.PlannedRank(a, plan)
+      -- the rank this skill ends at: planned, else what the pet has
+      local pr = P.PlannedRank(a, plan) or (P.Current(a) > 0 and a.rankBy[P.Current(a)]) or nil
       row.cost:SetText(pr and ((ns.RankTP(pr) or "?") .. " TP") or "")
       for k, p in ipairs(row.pills) do
         local r = a.rankBy[k]

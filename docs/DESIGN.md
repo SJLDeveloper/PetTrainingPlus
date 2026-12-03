@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.1** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.2** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -577,8 +577,14 @@ and aims Train, one build per pet.
   else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's level, cap] and [1, 6], and stores the defaults as nil.
   `P.TotalTP` = level × loyalty, the one place to change the formula (being checked: a level-27 Rebellious Cat once
   showed 0 TP total).
-- **Cost** (`P.Cost`): a skill costs its planned rank's TP (training a higher rank refunds the lower). Ranks with no
-  known TP are counted separately ("+N unknown").
+- **The plan starts from what the pet has** (v1.9.2, Shannon: v1.9.0 ignored TP already spent and skills already
+  known). `P.Current(a)` is the pet's rank; only a rank above it counts as planned (`P.PlannedRank`, `P.IsPlanned`),
+  and `P.Toggle` refuses ranks at or below it (the click just selects).
+- **Cost** (`P.Cost` → total, unknown, spent): the TP the pet has already spent (the game's `tpSpent`, so it matches
+  the pet bar; summed from its ranks if the game hasn't said) plus, per planned upgrade, the planned rank's TP minus
+  the current rank's (training a higher rank refunds the lower). Ranks with no known TP are counted separately. The
+  bar reads "total / budget TP (spent + planned)".
+- `P.HasPlan()` and `P.Remaining()` count only ranks still to buy: a plan the pet has reached is done.
 - **Skills offered** (`P.Learnable(fam)`): every ability where `FamilyCanLearn` is true, including ones the hunter
   hasn't learned (the rank boxes show that, as on the left).
 - `P.Toggle(r)`: plans rank r, or drops the skill if r was its planned rank.
@@ -666,7 +672,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 277 checks at v1.9.1; all must pass before a push.
+- `lua5.1 tests/run.lua`. 283 checks at v1.9.2; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -722,6 +728,7 @@ and aims Train, one build per pet.
 | 1.9.0 | Build planner tray: one plan per pet against a target TP budget; clicking a rank plans it and selects what to buy on the left; Train moves through the plan | Shannon's request; choices confirmed with Shannon |
 | 1.9.0 | Ignore Blizzard's own row pick on opening Beast Training | it overrode the plan's next rank to buy |
 | 1.9.1 | Build plan button parented to the title bar | the title bar's drag handle took its clicks |
+| 1.9.2 | The build plan starts from the pet's current skills and spent TP; only higher ranks can be planned | Shannon: the plan didn't account for TP already spent or skills already known |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
