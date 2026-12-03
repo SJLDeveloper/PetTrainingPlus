@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.7 (2026-12-03)
+
+- **Fixed:** renaming a pet to the name of another of your pets made it take over that pet's build plan and history.
+  Renamed pets now always keep their own.
+
 ## 1.9.6 (2026-12-03)
 
 - The build planner lists skills under "Active" and "Passive" headings, with no limit on active abilities.

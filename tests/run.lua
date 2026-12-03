@@ -1055,5 +1055,26 @@ M.units.pet = nil; M.fire("UNIT_PET", "player"); M.advance(2)
 check(tray.empty:IsShown() and tray.empty:GetText():find("Summon a pet"), "no pet: " .. tostring(tray.empty:GetText()))
 ns.UI.ToggleTray(false)
 ns.UI.Hide(true)
+-- 1.9.7: renaming a pet keeps its record and build plan; renaming it to another pet's name doesn't take that pet's
+M.units.pet = { name = "Tabby", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+local tabRec = ns.pet.rec
+P.Clear(); P.Toggle(ns.byKey.Bite.rankBy[6]); M.advance(0.3)
+M.units.pet = { name = "Mittens", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == tabRec and tabRec.name == "Mittens" and P.PlannedRank(ns.byKey.Bite) == ns.byKey.Bite.rankBy[6],
+  "renamed Tabby → Mittens: same record (renamed too), plan kept")
+local whisk = ns.NewPetRecord("Whiskers", 2, "0400AA"); whisk.lastSeen = time() + 100
+whisk.plan = { ranks = { Bite = 8 } }
+M.units.pet = { name = "Whiskers", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == tabRec and P.PlannedRank(ns.byKey.Bite) == ns.byKey.Bite.rankBy[6],
+  "renamed to another pet's name (Whiskers): keeps its own record and plan, not the other Whiskers'")
+M.units.pet = { name = "Whiskers", level = 30, guid = "Pet-0-1-2-3-165189-0400AA", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == whisk and P.PlannedRank(ns.byKey.Bite) == ns.byKey.Bite.rankBy[8], "and the other Whiskers still gets its own")
+-- a pet whose GUID can't be read falls back to its name
+local guidless = ns.FindPetRecord("Whiskers", 2, nil)
+check(guidless ~= nil, "no GUID: found by name")
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

@@ -311,23 +311,25 @@ local function famFromUnit(unit)
 end
 ns.FamFromUnit = famFromUnit
 
--- The record of a pet: the one with its name and family; the GUID tail breaks ties and follows renames.
+-- The record of a pet (v1.9.7): the one with its GUID tail and family first, whatever it's called now (Forever keeps
+-- a pet's GUID; a rename keeps its record, and its build plan). The name is only a fallback, for records without a
+-- GUID or a pet whose GUID can't be read; a record with a different GUID is a different pet. Before v1.9.7 the name
+-- came first, so a pet renamed to another pet's name took that pet's record and plan.
 -- Retired records (v1.8.1: an older pet whose GUID a new tame took over) are never matched.
 function ns.FindPetRecord(name, fam, gk)
+  local function famOk(p) return not fam or not p.fam or p.fam == fam end
+  if gk then
+    for _, p in pairs(ns.char.pets) do
+      if not p.retired and p.guid == gk and famOk(p) then return p end
+    end
+  end
   local best
   for _, p in pairs(ns.char.pets) do
-    if not p.retired and p.name == name and (not fam or not p.fam or p.fam == fam) then
-      if gk and p.guid == gk then return p end
+    if not p.retired and p.name == name and famOk(p) and not (gk and p.guid and p.guid ~= gk) then
       if not best or (p.lastSeen or 0) > (best.lastSeen or 0) then best = p end
     end
   end
-  if best then return best end
-  if gk then
-    for _, p in pairs(ns.char.pets) do
-      if not p.retired and p.guid == gk and p.fam == fam then return p end
-    end
-  end
-  return nil
+  return best
 end
 
 function ns.NewPetRecord(name, fam, gk)
@@ -367,14 +369,9 @@ function ns.ReadPet()
   local taming = ns.tameInProgress and GetTime() - ns.tameInProgress < 60 -- a stuck flag expires after a minute
   if type(name) == "string" and name ~= "" and not taming then
     local rec = ns.FindPetRecord(name, fam, gk)
-    if not rec and gk then
-      -- renamed? same slot and family, but a name we have never seen
-      for _, q in pairs(ns.char.pets) do
-        if not q.retired and q.guid == gk and q.fam == fam and q.name ~= name then rec = q; rec.name = name; break end
-      end
-    end
     if not rec then rec = ns.NewPetRecord(name, fam, gk) end
     if rec then
+      rec.name = name -- renamed: the record follows (found by its GUID)
       rec.lastSeen, rec.guid, rec.fam, rec.level = time(), gk or rec.guid, fam or rec.fam, level or rec.level
       p.rec = rec
     end

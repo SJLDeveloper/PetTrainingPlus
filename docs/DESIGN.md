@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.6** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.7** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -264,7 +264,12 @@ refreshed on `PLAYER_LEVEL_UP`.
 Reads name, family (`UnitCreatureFamily`), level, spellbook ranks (`ns.ReadPetSpells`, falling back to `IsSpellKnown`
 rank by rank), and TP (`C_PetInfo.GetPetTrainingPoints`). Then:
 - every rank in the spellbook goes into `famCan`;
-- the pet is matched to its record by name and family, with the GUID tail breaking ties and following renames.
+- the pet is matched to its record (`ns.FindPetRecord`) **by GUID tail and family first** (v1.9.7), whatever it's
+  called now; Forever keeps a pet's GUID for its life (Shannon). A rename therefore keeps the record, and with it the
+  origin, history and build plan; the record's name is updated to match. The name is only a fallback, for records
+  without a GUID or a pet whose GUID can't be read, and never matches a record carrying a different GUID (a different
+  pet). Before v1.9.7 the name came first: a pet renamed to another of your pets' names took that pet's record and
+  build plan (found by Shannon's question, Dec 3, and reproduced in the tests).
 
 Pet GUIDs on Forever use the generic creature ID 165189, so **the GUID can't tell you what creature the pet was**.
 Re-read triggers: `UNIT_PET`, `PET_BAR_UPDATE`, `SPELLS_CHANGED`, `UNIT_PET_TRAINING_POINTS`, pet `UNIT_LEVEL` and
@@ -696,7 +701,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 307 checks at v1.9.6; all must pass before a push.
+- `lua5.1 tests/run.lua`. 311 checks at v1.9.7; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -761,6 +766,7 @@ and aims Train, one build per pet.
 | 1.9.4 | Remove the "All ranks / Known only" filter | Shannon: no use any more alongside the rank colours and the planner |
 | 1.9.5 | No limit on active abilities in the planner: the count only notes that the pet bar shows four | Shannon: a pet can have more than four active abilities, only the pet bar shows four. The four-active limit came from a guide and was never checked in game |
 | 1.9.6 | "Active" and "Passive" headings, no active count; Clear plan by clicking twice | Shannon: label them and go from there; Clear plan did nothing (it needed Shift) |
+| 1.9.7 | Match pet records by GUID first; the name is a fallback that never takes a record with another GUID | a pet renamed to another pet's name took that pet's record and plan; Forever keeps GUIDs (Shannon) |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
