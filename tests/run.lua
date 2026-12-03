@@ -1000,12 +1000,13 @@ P.Toggle(bite.rankBy[3]); P.Toggle(ns.byKey.Growl.rankBy[2]); P.Toggle(ns.byKey.
 P.Toggle(ns.byKey["Great Stamina"].rankBy[3])
 check(P.ActiveCount() == 4, "Claw, Bite, Growl, Cower: 4 active (Great Stamina passive)")
 ns.UI.Show(); ns.UI.ToggleTray(true); M.advance(0.3)
-check(not tray.activeOver and tray.active:GetText():find("Active abilities 4/4"), "tray: " .. tray.active:GetText())
--- 1.9.4: a fifth active ability can't be planned; the other active ones are greyed out
-check(P.Blocked(ns.byKey.Dash) and P.Toggle(ns.byKey.Dash.rankBy[1]) == false and P.ActiveCount() == 4, "Dash (a fifth active): refused")
-check(not P.Blocked(ns.byKey["Natural Armor"]) and not P.Blocked(bite), "passive skills and ones in the build aren't blocked")
+check(tray.active:GetText():find("Active abilities: 4 ") and not tray.active:GetText():find("pet bar"), "tray: " .. tray.active:GetText())
+-- 1.9.5: a pet can have more than four active abilities (its pet bar shows four): a fifth can be planned
+local dash = ns.byKey.Dash
+check(P.Toggle(dash.rankBy[1]) and P.ActiveCount() == 5, "Dash: a fifth active ability can be planned")
 M.advance(0.3)
-local order, dashRow, divAt = {}, nil, nil
+check(tray.active:GetText():find("Active abilities: 5 %(the pet bar shows 4%)"), "the count notes the pet bar's four slots: " .. tray.active:GetText())
+local dashRow, divAt
 local shown = {}
 for _, c in ipairs(tray._children) do if rawget(c, "pills") and c:IsShown() then shown[#shown + 1] = c end end
 -- (rows are created top to bottom)
@@ -1014,19 +1015,14 @@ for i, c in ipairs(shown) do
   if rawget(c, "divider") then divAt = i
   elseif rawget(c, "a") then
     if P.IsPassive(c.a) then seenPassive = true elseif seenPassive then activeAfterPassive = true end
-    if c.a == ns.byKey.Dash then dashRow = c end
+    if c.a == dash then dashRow = c end
   end
 end
 check(divAt and divAt > 1 and shown[divAt].line:IsShown() and not rawget(shown[divAt - 1], "divider") and P.IsPassive(rawget(shown[divAt + 1], "a"))
   and not P.IsPassive(rawget(shown[divAt - 1], "a")) and not activeAfterPassive, "tray: active abilities, a line, then passive ones")
-check(dashRow and dashRow.blocked and dashRow.pills[1]:GetAlpha() < .5, "Dash's row is greyed out")
-dashRow.pills[1]._scripts.OnClick(dashRow.pills[1], "LeftButton"); M.advance(0.3)
-check(not P.PlannedRank(ns.byKey.Dash) and P.ActiveCount() == 4, "clicking a greyed rank doesn't plan it")
+check(dashRow and dashRow.pills[1]:GetAlpha() == 1 and dashRow.pills[2]:GetAlpha() == 1, "no greying for a fifth active ability")
 check(rawget(ns.UI.frame.skills, "filterButtons") == nil, "the Known only filter is gone")
--- drop one: the others come back
-P.Toggle(ns.byKey.Cower.rankBy[1]); M.advance(0.3)
-check(not P.Blocked(ns.byKey.Dash) and not dashRow.blocked and dashRow.pills[1]:GetAlpha() == 1, "Cower dropped: Dash can be planned again")
-P.Toggle(ns.byKey.Cower.rankBy[1]); M.advance(0.3)
+P.Toggle(dash.rankBy[1]); M.advance(0.3)
 local clawRow
 for _, c in ipairs(tray._children) do if c.a == claw then clawRow = c end end
 check(clawRow and clawRow.cost:GetText():find("+6", 1, true), "Claw's row shows what the upgrade adds: " .. tostring(clawRow and clawRow.cost:GetText()))

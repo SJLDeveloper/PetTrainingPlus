@@ -25,9 +25,10 @@ function P.TotalTP(level, loyalty)
   return level * (loyalty - 1)
 end
 
--- Pet trainer skills are passive except Growl; a pet can know only four active abilities at once (ConquestCapped's
--- Forever pet ability guide, Nov 29).
-P.MAX_ACTIVE = 4
+-- Pet trainer skills are passive except Growl. A pet can know any number of active abilities, but its pet bar shows
+-- only four (v1.9.5, Shannon's pet has more; ConquestCapped's guide said "only four at once", and v1.9.4 wrongly
+-- blocked a fifth). The planner just counts them.
+P.BAR_SLOTS = 4
 function P.IsPassive(a)
   return a.kind == "general" and a.key ~= "Growl"
 end
@@ -40,13 +41,6 @@ function P.ActiveCount(plan)
     if not P.IsPassive(a) and (P.Current(a) > 0 or (plan and P.PlannedRank(a, plan))) then n = n + 1 end
   end
   return n
-end
-
--- An active ability that isn't in the build while four already are: it can't be added (v1.9.4).
-function P.Blocked(a, plan)
-  plan = plan or P.Get()
-  if P.IsPassive(a) or P.Current(a) > 0 or P.PlannedRank(a, plan) then return false end
-  return P.ActiveCount(plan) >= P.MAX_ACTIVE
 end
 
 -- What a planned upgrade of one skill costs: the planned rank's TP minus the rank the pet has (nil: unknown).
@@ -131,8 +125,6 @@ function P.Toggle(r)
   local key = r.a.key
   -- the pet already has this rank or a higher one: nothing to plan (it's already in the build)
   if r.r <= P.Current(r.a) then return false end
-  -- a fifth active ability: drop one first
-  if P.Blocked(r.a, plan) then return false end
   if plan.ranks[key] == r.r then plan.ranks[key] = nil else plan.ranks[key] = r.r end
   ns.Changed()
   return plan.ranks[key] ~= nil

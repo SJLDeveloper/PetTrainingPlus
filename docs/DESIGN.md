@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.4** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.5** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -588,12 +588,12 @@ and aims Train, one build per pet.
 - **Budget** = `P.TotalTP(target level, target loyalty)` = level × (loyalty − 1): 300 for the full-grown pet. Target
   defaults to `P.MaxPetLevel()` (`GetMaxPlayerLevel()`, else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's
   level, cap] and [1, 6], and stores the defaults as nil.
-- **Four active abilities** (`P.MAX_ACTIVE`): a pet knows at most four active abilities, plus any number of passive
-  ones; pet trainer skills are passive except Growl (`P.IsPassive`). `P.ActiveCount` counts what the pet has plus
-  what the plan adds; the tray shows "Active abilities n/4". **Once four are in the build, the other active abilities
-  are greyed out and can't be planned** (`P.Blocked`, refused by `P.Toggle`; v1.9.4, Shannon) until one is dropped;
-  their rank tooltip says why. The count still turns red over 4 if the pet itself already knows more. Passive skills'
-  names are grey in the tray.
+- **Active abilities:** pet trainer skills are passive except Growl (`P.IsPassive`). **A pet can know any number of
+  active abilities; its pet bar shows only four** (`P.BAR_SLOTS`; Shannon's pet has more than four). `P.ActiveCount`
+  counts what the pet has plus what the plan adds, and the tray shows "Active abilities: n", adding "(the pet bar
+  shows 4)" above four. Nothing is blocked. (ConquestCapped's guide says a pet "can know only four active abilities
+  at once"; that is wrong for Forever. v1.9.3-1.9.4 followed it, v1.9.4 even greyed out and refused a fifth; removed
+  in v1.9.5. Don't reintroduce a limit.) Passive skills' names are grey in the tray.
 - `P.UpgradeCost(a)`: a planned upgrade's cost (planned rank's TP minus the current rank's); the tray's cost column
   shows it as "+n" (or "free"), and the current rank's TP in grey for skills not being upgraded.
 - **The plan starts from what the pet has** (v1.9.2, Shannon: v1.9.0 ignored TP already spent and skills already
@@ -694,7 +694,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 307 checks at v1.9.4; all must pass before a push.
+- `lua5.1 tests/run.lua`. 305 checks at v1.9.5; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -757,6 +757,7 @@ and aims Train, one build per pet.
 | 1.9.3 | Planner: upgrade costs per skill, the four-active-abilities limit, a bright white ring on planned ranks | Shannon: highlight the planned rank (white); a planner must show costs |
 | 1.9.4 | Planner: active abilities first, a line, passive below; a fifth active ability is greyed out and refused | Shannon's request |
 | 1.9.4 | Remove the "All ranks / Known only" filter | Shannon: no use any more alongside the rank colours and the planner |
+| 1.9.5 | No limit on active abilities in the planner: the count only notes that the pet bar shows four | Shannon: a pet can have more than four active abilities, only the pet bar shows four. The four-active limit came from a guide and was never checked in game |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

@@ -94,7 +94,7 @@ local function makeRow(parent, i)
   row.line:SetPoint("RIGHT", -2, -2)
   row.divLabel = h.fs(row, "GameFontDisableSmall", "LEFT")
   row.divLabel:SetPoint("BOTTOMLEFT", row.line, "TOPLEFT", 0, 2)
-  row.divLabel:SetText("Passive (don't count towards the four active)")
+  row.divLabel:SetText("Passive")
   row.line:Hide()
   row.divLabel:Hide()
   return row
@@ -276,11 +276,10 @@ function UI.RefreshPlan()
   local nowTotal, free = pet.tpTotal, pet.tpFree
   tray.now:SetText(("Now: Lv %s · %s TP total, %s spent, %s free"):format(pet.level or "?",
     nowTotal or "?", pet.tpSpent or "?", free or "?"))
-  -- a pet can know four active abilities at once (pet trainer skills are passive, except Growl)
+  -- active abilities in the build (pet trainer skills are passive, except Growl); the pet bar shows four of them
   local act = P.ActiveCount(plan)
-  tray.activeOver = act > P.MAX_ACTIVE
-  tray.active:SetText(("%sActive abilities %d/%d|r · %d rank%s to buy"):format(tray.activeOver and "|cffff5050" or "|cffcccccc",
-    act, P.MAX_ACTIVE, P.Remaining(plan), P.Remaining(plan) == 1 and "" or "s"))
+  tray.active:SetText(("|cffccccccActive abilities: %d%s · %d rank%s to buy|r"):format(act,
+    act > P.BAR_SLOTS and (" (the pet bar shows " .. P.BAR_SLOTS .. ")") or "", P.Remaining(plan), P.Remaining(plan) == 1 and "" or "s"))
 
   -- next to buy
   local nb = P.NextBuy()
@@ -335,18 +334,13 @@ function UI.RefreshPlan()
         row.cost:SetText("")
       end
       row.name:SetTextColor(P.IsPassive(a) and .75 or 1, P.IsPassive(a) and .75 or .82, P.IsPassive(a) and .75 or 0)
-      -- four active abilities in the build: the other active ones are greyed out until one is dropped
-      row.blocked = P.Blocked(a, plan)
-      if row.blocked then row.name:SetTextColor(.45, .45, .45) end
-      row.icon:SetDesaturated(row.blocked)
-      row.icon:SetAlpha(row.blocked and .5 or 1)
       for k, p in ipairs(row.pills) do
         local r = a.rankBy[k]
         if r and k <= a.maxRank then
           H().stylePill(p, r)
           p:Show()
-          -- ranks beyond the target pet level can't be reached, and a blocked fifth active ability: dimmed
-          p:SetAlpha((row.blocked or P.OverLevel(r, plan)) and .35 or 1)
+          -- ranks beyond the target pet level can't be reached: dimmed
+          p:SetAlpha(P.OverLevel(r, plan) and .35 or 1)
         else
           p.r = nil
           p:Hide()

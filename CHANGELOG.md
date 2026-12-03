@@ -12,17 +12,21 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.5 (2026-12-03)
+
+- The build planner counts active abilities without limiting them: a pet can have more than four, and the count notes
+  that the pet bar shows four.
+
 ## 1.9.4 (2026-12-03)
 
-- The build planner lists active abilities first, then a line, then passive ones. Once four active abilities are in a
-  build, the others are greyed out until you drop one.
+- The build planner lists active abilities first, then a line, then passive ones.
 - The "All ranks / Known only" filter is gone; the search box takes its place.
 
 ## 1.9.3 (2026-12-03)
 
 - **Every pet skill rank now has its training point cost and pet level,** so the build planner can cost a whole build
   before you've seen the ranks in Beast Training.
-- The planner shows what each planned upgrade adds, and counts active abilities (a pet can know four at once).
+- The planner shows what each planned upgrade adds, and counts active abilities.
 - Planned ranks get a bright white ring (it wasn't showing before).
 - Training points are now pet level × (loyalty − 1): 300 for a level-60 Best Friend.
 - **Fixed:** two costs (Claw 4, Scorpid Poison 2) were read as free from Beast Training.

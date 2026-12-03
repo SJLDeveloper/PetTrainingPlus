@@ -188,9 +188,6 @@ function UI.RankTooltip(r)
   local ps = petCell(r)
   if ns.pet and ps ~= "" then GameTooltip:AddLine((ns.pet.name or "Pet") .. ": " .. ps, 1, 1, 1) end
   local P = ns.Plan
-  if P and ns.pet and P.Blocked(r.a) then
-    GameTooltip:AddLine(("%s already has four active abilities in its build: drop one to plan this."):format(ns.pet.name or "Your pet"), 1, .5, .5, true)
-  end
   if P and (P.IsPlanned(r) or P.NextBuyCached() == r) then
     if P.NextBuyCached() == r then
       GameTooltip:AddLine("In " .. (ns.pet and ns.pet.name or "your pet") .. "'s build plan: the next rank to buy.", .55, 1, 1, true)
