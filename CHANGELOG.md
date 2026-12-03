@@ -12,6 +12,12 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.4 (2026-12-03)
+
+- The build planner lists active abilities first, then a line, then passive ones. Once four active abilities are in a
+  build, the others are greyed out until you drop one.
+- The "All ranks / Known only" filter is gone; the search box takes its place.
+
 ## 1.9.3 (2026-12-03)
 
 - **Every pet skill rank now has its training point cost and pet level,** so the build planner can cost a whole build

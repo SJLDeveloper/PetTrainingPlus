@@ -87,6 +87,16 @@ local function makeRow(parent, i)
   end)
   row:EnableMouseWheel(true)
   row:SetScript("OnMouseWheel", function(_, d) UI.ScrollPlan(d) end)
+  -- the line between active and passive abilities (v1.9.4)
+  row.line = h.tex(row, "ARTWORK", .75, .6, .3, .8)
+  row.line:SetHeight(1)
+  row.line:SetPoint("LEFT", 2, -2)
+  row.line:SetPoint("RIGHT", -2, -2)
+  row.divLabel = h.fs(row, "GameFontDisableSmall", "LEFT")
+  row.divLabel:SetPoint("BOTTOMLEFT", row.line, "TOPLEFT", 0, 2)
+  row.divLabel:SetText("Passive (don't count towards the four active)")
+  row.line:Hide()
+  row.divLabel:Hide()
   return row
 end
 
@@ -285,15 +295,32 @@ function UI.RefreshPlan()
     tray.nextBtn.label:SetText("Click a rank below to start planning")
   end
 
-  -- skills its family can learn
-  items = P.Learnable(pet.fam)
+  -- skills its family can learn: active abilities first, a line, then passive ones
+  local active, passive = {}, {}
+  for _, a in ipairs(P.Learnable(pet.fam)) do
+    if P.IsPassive(a) then passive[#passive + 1] = a else active[#active + 1] = a end
+  end
+  items = {}
+  for _, a in ipairs(active) do items[#items + 1] = a end
+  if #active > 0 and #passive > 0 then items[#items + 1] = { divider = true } end
+  for _, a in ipairs(passive) do items[#items + 1] = a end
   local maxOff = math.max(0, #items - #rows)
   if offset > maxOff then offset = maxOff end
   for i, row in ipairs(rows) do
     local a = items[i + offset]
+    local divider = a and a.divider
+    if divider then a = nil end
     row.a = a
-    if a then
+    row.divider = divider
+    row.line:SetShown(divider and true or false)
+    row.divLabel:SetShown(divider and true or false)
+    if divider then
       row:Show()
+      row.icon:Hide(); row.name:SetText(""); row.cost:SetText("")
+      for _, p in ipairs(row.pills) do p.r = nil; p:Hide() end
+    elseif a then
+      row:Show()
+      row.icon:Show()
       row.icon:SetTexture(a.icon or 134400)
       row.name:SetText(nameOf(a))
       -- cost: a planned upgrade shows what it adds ("+10"); otherwise the TP of the rank the pet has, greyed
@@ -308,13 +335,18 @@ function UI.RefreshPlan()
         row.cost:SetText("")
       end
       row.name:SetTextColor(P.IsPassive(a) and .75 or 1, P.IsPassive(a) and .75 or .82, P.IsPassive(a) and .75 or 0)
+      -- four active abilities in the build: the other active ones are greyed out until one is dropped
+      row.blocked = P.Blocked(a, plan)
+      if row.blocked then row.name:SetTextColor(.45, .45, .45) end
+      row.icon:SetDesaturated(row.blocked)
+      row.icon:SetAlpha(row.blocked and .5 or 1)
       for k, p in ipairs(row.pills) do
         local r = a.rankBy[k]
         if r and k <= a.maxRank then
           H().stylePill(p, r)
           p:Show()
-          -- ranks beyond the target pet level can't be reached: dimmed
-          p:SetAlpha(P.OverLevel(r, plan) and .35 or 1)
+          -- ranks beyond the target pet level can't be reached, and a blocked fifth active ability: dimmed
+          p:SetAlpha((row.blocked or P.OverLevel(r, plan)) and .35 or 1)
         else
           p.r = nil
           p:Hide()

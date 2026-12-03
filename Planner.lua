@@ -42,6 +42,13 @@ function P.ActiveCount(plan)
   return n
 end
 
+-- An active ability that isn't in the build while four already are: it can't be added (v1.9.4).
+function P.Blocked(a, plan)
+  plan = plan or P.Get()
+  if P.IsPassive(a) or P.Current(a) > 0 or P.PlannedRank(a, plan) then return false end
+  return P.ActiveCount(plan) >= P.MAX_ACTIVE
+end
+
 -- What a planned upgrade of one skill costs: the planned rank's TP minus the rank the pet has (nil: unknown).
 function P.UpgradeCost(a, plan)
   local pr = P.PlannedRank(a, plan or P.Get())
@@ -124,6 +131,8 @@ function P.Toggle(r)
   local key = r.a.key
   -- the pet already has this rank or a higher one: nothing to plan (it's already in the build)
   if r.r <= P.Current(r.a) then return false end
+  -- a fifth active ability: drop one first
+  if P.Blocked(r.a, plan) then return false end
   if plan.ranks[key] == r.r then plan.ranks[key] = nil else plan.ranks[key] = r.r end
   ns.Changed()
   return plan.ranks[key] ~= nil

@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.3** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.4** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -590,7 +590,9 @@ and aims Train, one build per pet.
   level, cap] and [1, 6], and stores the defaults as nil.
 - **Four active abilities** (`P.MAX_ACTIVE`): a pet knows at most four active abilities, plus any number of passive
   ones; pet trainer skills are passive except Growl (`P.IsPassive`). `P.ActiveCount` counts what the pet has plus
-  what the plan adds; the tray shows "Active abilities n/4", red over 4 (a warning, not a block). Passive skills'
+  what the plan adds; the tray shows "Active abilities n/4". **Once four are in the build, the other active abilities
+  are greyed out and can't be planned** (`P.Blocked`, refused by `P.Toggle`; v1.9.4, Shannon) until one is dropped;
+  their rank tooltip says why. The count still turns red over 4 if the pet itself already knows more. Passive skills'
   names are grey in the tray.
 - `P.UpgradeCost(a)`: a planned upgrade's cost (planned rank's TP minus the current rank's); the tray's cost column
   shows it as "+n" (or "free"), and the current rank's TP in grey for skills not being upgraded.
@@ -620,8 +622,10 @@ and aims Train, one build per pet.
   framed border (`UI.SetFramed`) reaches round it. On its own, opening it moves the window left if the tray would run
   off screen.
 - Contents: pet name; target pet level and loyalty steppers; budget bar (planned / budget TP, red when over); "Now: Lv,
-  TP total, free, N planned to buy"; a row per learnable skill (icon, name, rank boxes, planned rank's TP; mouse
-  wheel scrolls); "Next: <skill> <rank> (TP)" button; "Clear plan" (shift-click).
+  TP total, spent, free"; "Active abilities n/4 · n ranks to buy"; a row per learnable skill, **active abilities first,
+  then a line labelled "Passive", then the passive ones** (v1.9.4; the divider is an item in the row list, so it
+  scrolls with them); each row has icon, name, rank boxes and cost; mouse wheel scrolls; "Next: <skill> <rank> (TP)"
+  button; "Clear plan" (shift-click).
 - **Click a rank** (`UI.PlanClick`): plan it (or drop it), then `UI.Select` the rank to buy now towards it (or the
   rank itself), which aims Train at it while Beast Training is open. Right-click: Forever Bestiary.
 
@@ -659,7 +663,7 @@ and aims Train, one build per pet.
   hides skills where `FamilyCanLearn(petFamily) == false`. It only acts while a pet with a known family is out; with no pet
   everything is shown. Its text says how many skills it hides.
 - **Skill list:** two sections, "Learned from beasts" (tame) and "Taught by pet trainers" (general). Skills the family
-  can't learn sort last. Each row has the icon, the name and one rank box per rank. Search box; filter `all` / `known`.
+  can't learn sort last. Each row has the icon, the name and one rank box per rank. Search box (the "All ranks / Known only" filter was removed in v1.9.4: the rank colours and the build planner show what you know; `opts.filter` is reset to "all").
 - **Detail panel:** families, whether the pet can use the skill, and a ranks table (rank, level, TP, whether you know it, the
   pet's state, and where you learned it). The rank text is blue when it's obtainable. "View in Bestiary" button.
 - **Log tab:** learn and tame entries (tames hidden when `opts.showTames` is off), newest first, with the source creature and place. Right-click opens the Bestiary.
@@ -690,7 +694,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 301 checks at v1.9.3; all must pass before a push.
+- `lua5.1 tests/run.lua`. 307 checks at v1.9.4; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -751,6 +755,8 @@ and aims Train, one build per pet.
 | 1.9.3 | Ship pet level and TP for every rank; shipped TP wins over readings; no TP from "used" rows | Shannon: the planner didn't address costs (only 28 of 152 ranks had one) |
 | 1.9.3 | TP = pet level × (loyalty − 1) | 300 at 60 Best Friend (Forever guide) and 0 when Rebellious (Shannon's Cat) |
 | 1.9.3 | Planner: upgrade costs per skill, the four-active-abilities limit, a bright white ring on planned ranks | Shannon: highlight the planned rank (white); a planner must show costs |
+| 1.9.4 | Planner: active abilities first, a line, passive below; a fifth active ability is greyed out and refused | Shannon's request |
+| 1.9.4 | Remove the "All ranks / Known only" filter | Shannon: no use any more alongside the rank colours and the planner |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

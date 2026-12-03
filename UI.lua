@@ -188,6 +188,9 @@ function UI.RankTooltip(r)
   local ps = petCell(r)
   if ns.pet and ps ~= "" then GameTooltip:AddLine((ns.pet.name or "Pet") .. ": " .. ps, 1, 1, 1) end
   local P = ns.Plan
+  if P and ns.pet and P.Blocked(r.a) then
+    GameTooltip:AddLine(("%s already has four active abilities in its build: drop one to plan this."):format(ns.pet.name or "Your pet"), 1, .5, .5, true)
+  end
   if P and (P.IsPlanned(r) or P.NextBuyCached() == r) then
     if P.NextBuyCached() == r then
       GameTooltip:AddLine("In " .. (ns.pet and ns.pet.name or "your pet") .. "'s build plan: the next rank to buy.", .55, 1, 1, true)
@@ -283,7 +286,6 @@ local function abilityMatches(a)
     local n = ns.AbilityName(a):lower()
     if not n:find(state.search, 1, true) and not a.key:lower():find(state.search, 1, true) then return false end
   end
-  if ns.db.opts.filter == "known" and ns.KnownCount(a) == 0 then return false end
   if UI.PetOnlyActive() and ns.FamilyCanLearn(ns.pet.fam, a) == false then return false end
   return true
 end
@@ -1020,9 +1022,10 @@ local function buildSkills(parent)
   s:SetPoint("BOTTOMRIGHT", -10, 44)
   f.skills = s
 
-  -- left: search + filter + list
+  -- left: search + list (v1.9.4: the "All ranks / Known only" filter is gone; the rank colours and the build planner
+  -- show what you know)
   local search = CreateFrame("EditBox", nil, s, "InputBoxTemplate")
-  search:SetSize(150, 20)
+  search:SetSize(LIST_W - 16, 20)
   search:SetPoint("TOPLEFT", 6, 0)
   search:SetAutoFocus(false)
   search.hint = fs(search, "GameFontDisableSmall")
@@ -1037,21 +1040,6 @@ local function buildSkills(parent)
   search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
-  local filters = { { "all", "All ranks" }, { "known", "Known only" } }
-  s.filterButtons = {}
-  local prev
-  for i, fl in ipairs(filters) do
-    local b = textButton(s, fl[2], 80, 20)
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 3, 0) else b:SetPoint("LEFT", search, "RIGHT", 8, 0) end
-    b:SetScript("OnClick", function()
-      ns.db.opts.filter = fl[1]
-      state.offset = 0
-      UI.Refresh()
-    end)
-    b.key = fl[1]
-    s.filterButtons[i] = b
-    prev = b
-  end
 
   -- the big pet toggle: fixed above the list, it never scrolls
   local tg = CreateFrame("Button", nil, s, "BackdropTemplate")
@@ -1520,7 +1508,6 @@ function UI.Refresh()
   f.log:SetShown(not skills)
   f.tabSkills:SetActive(skills)
   f.tabLog:SetActive(not skills)
-  for _, b in ipairs(f.skills.filterButtons) do b:SetActive(ns.db.opts.filter == b.key) end
   UI.RefreshToggle()
   f.log.tames:SetActive(ns.db.opts.showTames)
   f.log.tames.label:SetText(ns.db.opts.showTames and "Hide tames" or "Show tames")
@@ -1592,7 +1579,6 @@ function UI.ShowForTrainer()
   if not f then UI.Init() end
   if not (ns.db.opts.autoOpen or f:IsShown()) then return end
   state.tab = "skills"
-  if ns.db.opts.filter == "known" then ns.db.opts.filter = "all" end
   f:Show()
   -- start on the next rank the build plan buys, else on what this pet can train now
   local P = ns.Plan

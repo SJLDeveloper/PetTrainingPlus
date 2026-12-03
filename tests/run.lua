@@ -160,7 +160,7 @@ ns.UI.Refresh()
 ns.UI.Show("skills")
 ns.UI.Select(ns.byKey["Demoralizing Screech"])
 ns.UI.Refresh()
-for _, flt in ipairs({ "all", "known", "pet" }) do ns.db.opts.filter = flt; ns.UI.Refresh() end
+ns.UI.Refresh()
 ns.UI.Scroll(3); ns.UI.Scroll(-10)
 check(#M.errors == 0, "no errors in timers")
 
@@ -1001,8 +1001,32 @@ P.Toggle(ns.byKey["Great Stamina"].rankBy[3])
 check(P.ActiveCount() == 4, "Claw, Bite, Growl, Cower: 4 active (Great Stamina passive)")
 ns.UI.Show(); ns.UI.ToggleTray(true); M.advance(0.3)
 check(not tray.activeOver and tray.active:GetText():find("Active abilities 4/4"), "tray: " .. tray.active:GetText())
-P.Toggle(ns.byKey.Dash.rankBy[1]); M.advance(0.3)
-check(tray.activeOver and tray.active:GetText():find("5/4"), "a fifth active ability is flagged: " .. tray.active:GetText())
+-- 1.9.4: a fifth active ability can't be planned; the other active ones are greyed out
+check(P.Blocked(ns.byKey.Dash) and P.Toggle(ns.byKey.Dash.rankBy[1]) == false and P.ActiveCount() == 4, "Dash (a fifth active): refused")
+check(not P.Blocked(ns.byKey["Natural Armor"]) and not P.Blocked(bite), "passive skills and ones in the build aren't blocked")
+M.advance(0.3)
+local order, dashRow, divAt = {}, nil, nil
+local shown = {}
+for _, c in ipairs(tray._children) do if rawget(c, "pills") and c:IsShown() then shown[#shown + 1] = c end end
+-- (rows are created top to bottom)
+local seenPassive, activeAfterPassive = false, false
+for i, c in ipairs(shown) do
+  if rawget(c, "divider") then divAt = i
+  elseif rawget(c, "a") then
+    if P.IsPassive(c.a) then seenPassive = true elseif seenPassive then activeAfterPassive = true end
+    if c.a == ns.byKey.Dash then dashRow = c end
+  end
+end
+check(divAt and divAt > 1 and shown[divAt].line:IsShown() and not rawget(shown[divAt - 1], "divider") and P.IsPassive(rawget(shown[divAt + 1], "a"))
+  and not P.IsPassive(rawget(shown[divAt - 1], "a")) and not activeAfterPassive, "tray: active abilities, a line, then passive ones")
+check(dashRow and dashRow.blocked and dashRow.pills[1]:GetAlpha() < .5, "Dash's row is greyed out")
+dashRow.pills[1]._scripts.OnClick(dashRow.pills[1], "LeftButton"); M.advance(0.3)
+check(not P.PlannedRank(ns.byKey.Dash) and P.ActiveCount() == 4, "clicking a greyed rank doesn't plan it")
+check(rawget(ns.UI.frame.skills, "filterButtons") == nil, "the Known only filter is gone")
+-- drop one: the others come back
+P.Toggle(ns.byKey.Cower.rankBy[1]); M.advance(0.3)
+check(not P.Blocked(ns.byKey.Dash) and not dashRow.blocked and dashRow.pills[1]:GetAlpha() == 1, "Cower dropped: Dash can be planned again")
+P.Toggle(ns.byKey.Cower.rankBy[1]); M.advance(0.3)
 local clawRow
 for _, c in ipairs(tray._children) do if c.a == claw then clawRow = c end end
 check(clawRow and clawRow.cost:GetText():find("+6", 1, true), "Claw's row shows what the upgrade adds: " .. tostring(clawRow and clawRow.cost:GetText()))

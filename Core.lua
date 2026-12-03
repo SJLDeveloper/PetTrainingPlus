@@ -192,6 +192,8 @@ local function initDB()
   for k, v in pairs(DEFAULTS) do if db.opts[k] == nil then db.opts[k] = v end end
   -- 1.2: the old "For my pet" filter became the pet toggle
   if db.opts.filter == "pet" then db.opts.filter, db.opts.petOnly = "all", true end
+  -- 1.9.4: the "Known only" filter is gone
+  db.opts.filter = "all"
   ns.db = db
 
   PetTrainingPlusCharDB = PetTrainingPlusCharDB or {}
