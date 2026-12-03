@@ -16,12 +16,41 @@ function P.MaxPetLevel()
   return P.DEFAULT_MAX_LEVEL
 end
 
--- Total training points a pet has at a pet level and loyalty level. Forever: pet level × loyalty level (Shannon's
--- level-22 Unruly pet had 44). Being checked against more pets (a level-27 Rebellious Cat once showed 0); this is the
--- one place to change it.
+-- Total training points a pet has at a pet level and loyalty level: pet level × (loyalty − 1) (v1.9.3). A level-60
+-- Best Friend has 300 (Warcraft Tavern's Forever guide) and a Rebellious pet has 0 (Shannon's level-27 Cat). v1.7.0
+-- to v1.9.2 used level × loyalty, from a remembered "level 22 Unruly, 44 TP"; to confirm in game. Also used by
+-- ns.Loyalty.LevelFromTP.
 function P.TotalTP(level, loyalty)
   if not (level and loyalty) then return nil end
-  return level * loyalty
+  return level * (loyalty - 1)
+end
+
+-- Pet trainer skills are passive except Growl; a pet can know only four active abilities at once (ConquestCapped's
+-- Forever pet ability guide, Nov 29).
+P.MAX_ACTIVE = 4
+function P.IsPassive(a)
+  return a.kind == "general" and a.key ~= "Growl"
+end
+
+-- Active abilities in the build: what the pet has, plus what the plan adds.
+function P.ActiveCount(plan)
+  plan = plan or P.Get()
+  local n = 0
+  for _, a in ipairs(ns.Abilities) do
+    if not P.IsPassive(a) and (P.Current(a) > 0 or (plan and P.PlannedRank(a, plan))) then n = n + 1 end
+  end
+  return n
+end
+
+-- What a planned upgrade of one skill costs: the planned rank's TP minus the rank the pet has (nil: unknown).
+function P.UpgradeCost(a, plan)
+  local pr = P.PlannedRank(a, plan or P.Get())
+  if not pr then return nil end
+  local cur = P.Current(a)
+  local tpNew = ns.RankTP(pr)
+  local tpOld = cur > 0 and ns.RankTP(a.rankBy[cur]) or 0
+  if not (tpNew and tpOld) then return nil end
+  return math.max(0, tpNew - tpOld)
 end
 
 -- The current pet's record and plan (created on first use). nil with no pet, or a pet without a record yet.
@@ -141,7 +170,7 @@ end
 
 -- A planned rank the pet can't reach: it needs a higher pet level than the target.
 function P.OverLevel(r, plan)
-  local lvl = P.Target(plan)
+  local lvl = P.Target(plan or P.Get())
   local need = ns.RankLevel(r)
   return need ~= nil and need > lvl
 end

@@ -161,6 +161,10 @@ function Frame:GetEffectiveScale() return rawget(self, "_eff") or 1 end
 function Frame:GetWidth() return rawget(self, "_w") or 100 end
 function Frame:SetWidth(v) self._w = v end
 function Frame:SetSize(w, h) self._w, self._h = w, h end
+function Frame:SetAllPoints(rel) self._allPoints = rel or true end
+function Frame:SetBackdrop(b) self._backdrop = b end
+function Frame:SetBackdropBorderColor(r, g, b, a) self._border = { r, g, b, a } end
+function Frame:GetBackdropBorderColor() local c = rawget(self, "_border") or {}; return c[1], c[2], c[3], c[4] end
 function Frame:ClearAllPoints() if blocked(self, "ClearAllPoints") then return end self._point = nil; self._anchors = nil end
 function Frame:IsMovable() return rawget(self, "_movable") or false end
 function Frame:GetID() return rawget(self, "_id") or 0 end

@@ -5,7 +5,7 @@
 --   C_PetInfo.GetPetLoyalty()   -> loyaltyName ("Unruly")
 --   C_PetInfo.GetPetHappiness() -> happiness (1-3), damagePercentage (125 when happy), loyaltyRate (20 seen in game)
 -- Loyalty points inside a level are not exposed. Seen in game (Nov 22): level 22 pet, Unruly, 44 total TP, so
--- total TP = pet level × loyalty level on Forever.
+-- total TP = pet level × (loyalty level − 1) on Forever (v1.9.3).
 local _, ns = ...
 local L = {}
 ns.Loyalty = L
@@ -29,7 +29,7 @@ L.METHOD = 2
 
 local SAMPLE = 5 -- seconds between samples while the pet is out
 
--- Loyalty level from the game's name (English), else from training points (total TP = pet level × loyalty level).
+-- Loyalty level from the game's name (English), else from training points (total TP = pet level × (loyalty − 1)).
 function L.LevelFromName(name)
   if type(name) ~= "string" then return nil end
   local n = name:lower()
@@ -43,7 +43,8 @@ end
 
 function L.LevelFromTP(pet)
   if not (pet and pet.tpTotal and pet.level and pet.level > 0) then return nil end
-  local v = pet.tpTotal / pet.level
+  -- total TP = pet level × (loyalty − 1) (v1.9.3; ns.Plan.TotalTP)
+  local v = pet.tpTotal / pet.level + 1
   if v >= 1 and v <= L.MAX and math.abs(v - math.floor(v + 0.5)) < 0.01 then return math.floor(v + 0.5) end
   return nil
 end

@@ -10,7 +10,7 @@ local P = ns.Plan
 local TRAY_W = 360
 local GAP = 4
 local ROW_H = 24
-local TOP_ROWS = 128 -- where the skill rows start
+local TOP_ROWS = 136 -- where the skill rows start
 local PILL_X = 150
 local MAX_PILLS = 9
 
@@ -141,6 +141,9 @@ function UI.BuildTray(f)
   tray.now = h.fs(tray, "GameFontDisableSmall", "LEFT")
   tray.now:SetPoint("TOPLEFT", 12, -104)
   tray.now:SetPoint("RIGHT", tray, "RIGHT", -12, 0)
+  tray.active = h.fs(tray, "GameFontDisableSmall", "LEFT")
+  tray.active:SetPoint("TOPLEFT", 12, -117)
+  tray.active:SetPoint("RIGHT", tray, "RIGHT", -12, 0)
 
   for i = 1, math.floor((560 - TOP_ROWS - 66) / ROW_H) do rows[i] = makeRow(tray, i) end
   tray:EnableMouseWheel(true)
@@ -231,6 +234,7 @@ function UI.RefreshPlan()
   tray.loyalty:SetShown(show)
   tray.bar:SetShown(show)
   tray.now:SetShown(show)
+  tray.active:SetShown(show)
   tray.nextBtn:SetShown(show)
   tray.clear:SetShown(show)
   tray.hint:SetShown(show)
@@ -260,8 +264,13 @@ function UI.RefreshPlan()
     unknown > 0 and (" +" .. unknown .. " ?") or "", over and "  ·  over" or ""))
   tray.over = over
   local nowTotal, free = pet.tpTotal, pet.tpFree
-  tray.now:SetText(("Now: Lv %s · %s TP total, %s spent, %s free · %d to buy"):format(pet.level or "?",
-    nowTotal or "?", pet.tpSpent or "?", free or "?", P.Remaining(plan)))
+  tray.now:SetText(("Now: Lv %s · %s TP total, %s spent, %s free"):format(pet.level or "?",
+    nowTotal or "?", pet.tpSpent or "?", free or "?"))
+  -- a pet can know four active abilities at once (pet trainer skills are passive, except Growl)
+  local act = P.ActiveCount(plan)
+  tray.activeOver = act > P.MAX_ACTIVE
+  tray.active:SetText(("%sActive abilities %d/%d|r · %d rank%s to buy"):format(tray.activeOver and "|cffff5050" or "|cffcccccc",
+    act, P.MAX_ACTIVE, P.Remaining(plan), P.Remaining(plan) == 1 and "" or "s"))
 
   -- next to buy
   local nb = P.NextBuy()
@@ -287,9 +296,18 @@ function UI.RefreshPlan()
       row:Show()
       row.icon:SetTexture(a.icon or 134400)
       row.name:SetText(nameOf(a))
-      -- the rank this skill ends at: planned, else what the pet has
-      local pr = P.PlannedRank(a, plan) or (P.Current(a) > 0 and a.rankBy[P.Current(a)]) or nil
-      row.cost:SetText(pr and ((ns.RankTP(pr) or "?") .. " TP") or "")
+      -- cost: a planned upgrade shows what it adds ("+10"); otherwise the TP of the rank the pet has, greyed
+      local cur = P.Current(a)
+      if P.PlannedRank(a, plan) then
+        local up = P.UpgradeCost(a, plan)
+        row.cost:SetText(up and (up == 0 and "|cffffffff free|r" or ("|cffffffff+" .. up .. "|r")) or "|cffffffff+?|r")
+      elseif cur > 0 then
+        local tp = ns.RankTP(a.rankBy[cur])
+        row.cost:SetText(tp and ("|cff888888" .. tp .. "|r") or "")
+      else
+        row.cost:SetText("")
+      end
+      row.name:SetTextColor(P.IsPassive(a) and .75 or 1, P.IsPassive(a) and .75 or .82, P.IsPassive(a) and .75 or 0)
       for k, p in ipairs(row.pills) do
         local r = a.rankBy[k]
         if r and k <= a.maxRank then

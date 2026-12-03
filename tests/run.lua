@@ -562,7 +562,8 @@ check(#M.errors == 0, "no errors")
 -- 1.7.0: loyalty. The game's readings, and the recorder measuring rate × time per level
 local LY = ns.Loyalty
 check(LY.LevelFromName("Unruly") == 2 and LY.LevelFromName("Best Friend") == 6, "loyalty names map to levels")
-check(LY.LevelFromTP({ tpTotal = 44, level = 22 }) == 2, "TP 44 at pet level 22 = loyalty level 2 (Forever: TP = level × loyalty)")
+check(LY.LevelFromTP({ tpTotal = 22, level = 22 }) == 2 and LY.LevelFromTP({ tpTotal = 0, level = 27 }) == 1,
+  "TP = pet level × (loyalty − 1): 22 at level 22 is Unruly, 0 at level 27 is Rebellious")
 -- a fresh tame: Rebellious, rate 20
 M.units.target = { name = "Gray Bear", level = 21, guid = "Creature-0-1-2-3-1186-000ABC", fam = 4, famName = "Bear" }
 M.loyalty = { name = "Rebellious", happiness = 3, damage = 125, rate = 20 }
@@ -836,7 +837,7 @@ M.fire("UNIT_PET", "player"); M.advance(2)
 local whiskers = ns.pet.rec
 check(whiskers and whiskers.name == "Whiskers", "planner: Whiskers (cat) summoned")
 local plan = P.Get()
-check(plan and next(plan.ranks) == nil and P.Budget(plan) == 360, "new plan: empty, budget 360 TP (level 60 × Best Friend)")
+check(plan and next(plan.ranks) == nil and P.Budget(plan) == 300, "new plan: empty, budget 300 TP (level 60, Best Friend: 60 × 5)")
 local learn = {}
 for _, a in ipairs(P.Learnable(2)) do learn[a.key] = true end
 check(learn.Bite and learn.Claw and learn.Prowl and learn.Dash and learn.Growl and not learn["Lightning Breath"] and not learn.Thunderstomp,
@@ -851,12 +852,12 @@ P.Toggle(bite.rankBy[5])
 check(P.PlannedRank(bite) == nil, "clicking the planned rank again drops it")
 -- target: never below the pet's level, never above the cap; defaults stored as nil
 P.SetTarget(40, 3)
-check(P.Budget(P.Get()) == 120, "target level 40, Submissive: 120 TP")
+check(P.Budget(P.Get()) == 80, "target level 40, Submissive: 80 TP")
 P.SetTarget(5, 0)
 local tl, tloy = P.Target(P.Get())
 check(tl == 22 and tloy == 1, "target can't go below the pet's level or loyalty 1")
 P.SetTarget(99, 9)
-check(P.Get().level == nil and P.Get().loyalty == nil and P.Budget(P.Get()) == 360, "target capped at 60, Best Friend (stored as the default)")
+check(P.Get().level == nil and P.Get().loyalty == nil and P.Budget(P.Get()) == 300, "target capped at 60, Best Friend (stored as the default)")
 -- next to buy: the highest rank up to the plan that the pet can train now
 local trainA, trainR
 for _, a in ipairs(P.Learnable(2)) do
@@ -871,7 +872,7 @@ check(P.NextFor(trainA) == trainR and P.NextBuy() == trainR, "planned the top ra
 -- a rank above the target level is flagged
 P.SetTarget(25, nil)
 local top = trainA.rankBy[trainA.maxRank]
-check(P.OverLevel(top) == ((ns.RankLevel(top) or 0) > 25), "ranks above the target pet level are flagged")
+check(ns.RankLevel(top) == 50 and P.OverLevel(top), "Arcane Resistance 4 (pet level 50) is over a level-25 target")
 P.SetTarget(60, nil)
 -- per pet: another pet has its own (empty) plan; back to Whiskers, the plan is still there
 M.units.pet = { name = "Gray Bear", level = 30, guid = "Pet-0-1-2-3-165189-0400F2", fam = 4, famName = "Bear" }
@@ -901,7 +902,7 @@ for _, c in ipairs(tray._children) do
   if c.a == bite then found = c end
 end
 check(found and found:IsShown(), "tray lists Bite for the cat")
-check(tray.bar.text:GetText():find("/ 360 TP %(%d+ spent %+ %d+ planned%)"), "budget: " .. tray.bar.text:GetText())
+check(tray.bar.text:GetText():find("/ 300 TP %(%d+ spent %+ %d+ planned%)"), "budget: " .. tray.bar.text:GetText())
 check(tray.nextBtn.label:GetText():find("Next: "), "next to buy shown: " .. tray.nextBtn.label:GetText())
 -- click a rank in the tray: planned, and selected on the left (what to buy now towards it)
 local bp
@@ -961,6 +962,63 @@ check(P.Remaining() == 1 and P.HasPlan(), "one rank to buy")
 M.petSpells = { c4.pet }; M.tp = { 60, 17 + diff }
 M.fire("UNIT_PET", "player"); M.advance(2)
 check(P.Remaining() == 0 and not P.HasPlan() and P.PlannedRank(claw) == nil, "Claw 4 trained: nothing left to buy")
+M.tp = { 21, 0 }
+-- 1.9.3: every Forever rank has its pet level and TP (ConquestCapped, Tentonhammer; checked against the game)
+local noData = {}
+for _, a in ipairs(ns.Abilities) do
+  for _, r in ipairs(a.ranks) do if not (r.lvl and r.tp) then noData[#noData + 1] = a.key .. " " .. r.r end end
+end
+check(#noData == 0, "every rank has a pet level and TP cost" .. (#noData > 0 and (": missing " .. table.concat(noData, ", ")) or ""))
+check(ns.byKey.Bite.rankBy[5].tp == 13 and ns.byKey.Bite.rankBy[5].lvl == 32, "Bite 5: pet level 32, 13 TP")
+check(ns.byKey["Great Stamina"].rankBy[10].tp == 185 and ns.byKey["Natural Armor"].rankBy[10].tp == 150, "Great Stamina 10: 185 TP; Natural Armor 10: 150")
+check(ns.byKey["Arcane Resistance"].rankBy[4].tp == 90 and ns.byKey.Growl.rankBy[7].tp == 0, "resistance 4: 90 TP; Growl free")
+check(ns.byKey.Swipe.rankBy[5].tp == 0 and ns.byKey.Web.rankBy[1].tp == 0, "Forever's new family abilities are free")
+-- the shipped cost wins over a bad reading (Claw 4 was recorded as 0)
+ns.db.meta[ns.byKey.Claw.rankBy[4].pet] = { lvl = 24, tp = 0 }
+check(ns.RankTP(ns.byKey.Claw.rankBy[4]) == 10, "Claw 4 costs 10 even with a 0 recorded")
+-- Beast Training: a "used" row (a rank the pet knows) shows 0, which is no cost reading
+local web4 = ns.byKey.Web.rankBy[4]
+local sr = ns.byKey["Scorpid Poison"].rankBy[3]
+ns.db.meta[sr.pet] = nil
+M.services = {}
+table.insert(M.services, { name = "Scorpid Poison", rankText = "Rank 3", status = "used", lvl = 40, tp = 0, id = sr.pet })
+M.filters = { used = true, available = true, unavailable = true }
+ns.T.Scan("beast")
+check(not (ns.db.meta[sr.pet] and ns.db.meta[sr.pet].tp), "a used row's 0 isn't saved as the cost")
+-- the planner: upgrade cost, the four-active limit
+M.units.pet = { name = "Tabby", level = 30, guid = "Pet-0-1-2-3-165189-0400F9", fam = 2, famName = "Cat" }
+M.petSpells = { c2.pet }; M.tp = { 60, 4 }
+M.fire("UNIT_PET", "player"); M.advance(2)
+P.Clear()
+P.Toggle(c4)
+check(P.UpgradeCost(claw) == 6, "Claw 2 → 4: +6 TP (10 − 4)")
+local t2, u2, s2 = P.Cost()
+check(t2 == 4 + 6 and u2 == 0 and s2 == 4, "build: 4 spent + 6 planned = 10, nothing unknown")
+check(P.IsPassive(ns.byKey["Great Stamina"]) and not P.IsPassive(ns.byKey.Growl) and not P.IsPassive(bite), "trainer skills passive except Growl")
+check(P.ActiveCount() == 1, "active: Claw")
+P.Toggle(bite.rankBy[3]); P.Toggle(ns.byKey.Growl.rankBy[2]); P.Toggle(ns.byKey.Cower.rankBy[1])
+P.Toggle(ns.byKey["Great Stamina"].rankBy[3])
+check(P.ActiveCount() == 4, "Claw, Bite, Growl, Cower: 4 active (Great Stamina passive)")
+ns.UI.Show(); ns.UI.ToggleTray(true); M.advance(0.3)
+check(not tray.activeOver and tray.active:GetText():find("Active abilities 4/4"), "tray: " .. tray.active:GetText())
+P.Toggle(ns.byKey.Dash.rankBy[1]); M.advance(0.3)
+check(tray.activeOver and tray.active:GetText():find("5/4"), "a fifth active ability is flagged: " .. tray.active:GetText())
+local clawRow
+for _, c in ipairs(tray._children) do if c.a == claw then clawRow = c end end
+check(clawRow and clawRow.cost:GetText():find("+6", 1, true), "Claw's row shows what the upgrade adds: " .. tostring(clawRow and clawRow.cost:GetText()))
+-- the planned rank's ring: bright white; the next to buy: cyan
+local rp = ns.UI.H.makePill(UIParent)
+ns.UI.H.stylePill(rp, c4)
+local rr, rg, rb = rp.ring:GetBackdropBorderColor()
+check(rp.ring:IsShown() and rp.planned == "planned" and rr == 1 and rg == 1 and rb == 1, "planned rank: bright white ring")
+check(rawget(rp.ring, "_allPoints") and not rawget(rp.ring, "_point"), "the ring sits on the box itself (the box clips anything outside it)")
+local nbR = P.NextBuy()
+if nbR then
+  ns.UI.H.stylePill(rp, nbR)
+  local cr, cg, cb = rp.ring:GetBackdropBorderColor()
+  check(rp.planned == "next" and cr < .5 and cb == 1, "next to buy: cyan ring")
+end
+ns.UI.ToggleTray(false)
 M.tp = { 21, 0 }
 -- no pet: the tray says so
 ns.UI.ToggleTray(true)

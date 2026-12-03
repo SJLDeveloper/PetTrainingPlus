@@ -152,9 +152,12 @@ function ns.RankLevel(r)
   local m = ns.db and ns.db.meta[r.pet]
   return (m and m.lvl) or r.lvl
 end
+-- TP cost: the shipped figure when there is one (v1.9.3: every Forever rank, checked against what Beast Training
+-- showed in game), else what Beast Training showed.
 function ns.RankTP(r)
+  if r.tp then return r.tp end
   local m = ns.db and ns.db.meta[r.pet]
-  return (m and m.tp) or r.tp
+  return m and m.tp
 end
 
 function ns.FamName(id)

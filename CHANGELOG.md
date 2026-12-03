@@ -12,6 +12,15 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.3 (2026-12-03)
+
+- **Every pet skill rank now has its training point cost and pet level,** so the build planner can cost a whole build
+  before you've seen the ranks in Beast Training.
+- The planner shows what each planned upgrade adds, and counts active abilities (a pet can know four at once).
+- Planned ranks get a bright white ring (it wasn't showing before).
+- Training points are now pet level × (loyalty − 1): 300 for a level-60 Best Friend.
+- **Fixed:** two costs (Claw 4, Scorpid Poison 2) were read as free from Beast Training.
+
 ## 1.9.2 (2026-12-03)
 
 - The build plan starts from what your pet already has: the TP it has spent counts against the budget, and a

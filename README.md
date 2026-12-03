@@ -63,6 +63,9 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
 
 ## Credits
 
+- Pet levels and training point costs: ConquestCapped's WoW Forever pet ability guide and Tentonhammer's pet skill
+  tables, checked against the game.
+
 Rank spell IDs come from HunterTools-Forever (MIT, © 2026 Gideon), taken from Forever client data. Pet levels,
 TP costs, icons and families come from Forever Hunter Pets (MIT, © 2026 Elmar Höfinghoff), collected in game.
 The Beast Training rules (what taints the trainer, and the two-press secure click) were found in game by the

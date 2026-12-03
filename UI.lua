@@ -217,10 +217,11 @@ local function makePill(parent)
     p.stripes.bands[k] = t
   end
   p.stripes:Hide()
-  -- build plan (v1.9.0): a cyan ring on the rank planned for this pet (brighter on the next one to buy)
+  -- build plan: a bright white ring on the rank planned for this pet, cyan on the next one to buy. It sits on the box's
+  -- own edge: the box clips its children, so a ring outside it was invisible (v1.9.0-1.9.2).
   p.ring = CreateFrame("Frame", nil, p, "BackdropTemplate")
-  p.ring:SetPoint("TOPLEFT", -2, 2)
-  p.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+  p.ring:SetAllPoints()
+  p.ring:SetFrameLevel(p:GetFrameLevel() + 2)
   p.ring:Hide()
   p.top = CreateFrame("Frame", nil, p)
   p.top:SetAllPoints()
@@ -261,7 +262,7 @@ local function stylePill(p, r)
   local P = ns.Plan
   local nextBuy = P and P.NextBuyCached() == r
   if P and (nextBuy or P.IsPlanned(r)) then
-    backdrop(p.ring, { 0, 0, 0, 0 }, nextBuy and { .55, 1, 1, 1 } or { .25, .70, .95, .9 }, 2)
+    backdrop(p.ring, { 0, 0, 0, 0 }, nextBuy and { .30, .95, 1, 1 } or { 1, 1, 1, 1 }, 2)
     p.ring:Show()
     p.planned = nextBuy and "next" or "planned"
   else

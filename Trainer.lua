@@ -126,7 +126,10 @@ function T.Scan(mode)
           local m = ns.db.meta[r.pet] or {}
           if type(level) == "number" and level > 0 then m.lvl = level end
           -- the listed TP is the full cost only when the pet has no rank of it
-          if type(cost) == "number" and not (pet and pet.ranks[r.a.key]) then m.tp = cost end
+          -- the full cost: only when the pet has no rank of the skill (otherwise the cost shown is net of the refund),
+          -- and never from a rank it already knows ("used" rows show 0; v1.9.3: that saved Claw 4 and Scorpid
+          -- Poison 2 as free)
+          if type(cost) == "number" and status ~= "used" and not (pet and pet.ranks[r.a.key]) then m.tp = cost end
           ns.db.meta[r.pet] = m
           live[r.pet] = { status = status, lvl = level, tp = cost, name = name, rankText = rankText, i = i }
           if fam then

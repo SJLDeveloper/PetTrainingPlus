@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.2** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.3** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -173,7 +173,16 @@ Each entry looks like this:
 - `fam` is complete for the families it lists. An empty `fam` on a `tame` skill means unknown.
 - `pet` is the spell in the pet's spellbook; `hunter` is the spell the hunter learns, which carries the learn message's
   link.
-- Missing `lvl`/`tp` values are filled from Beast Training at runtime (`db.meta`).
+- **Every rank has `lvl` and `tp`** (v1.9.3; before, only 28 of 152 had a cost). Sources: ConquestCapped's WoW
+  Forever pet ability guide (every Forever ability and rank, pet level and TP; checked by them against Petopia Forever
+  and Wowhead Forever, Nov 29) and Tentonhammer's classic tables for the pet trainer skills (Great Stamina and Natural
+  Armor ranks 6-10: 75/100/125/150/185 and 50/75/100/125/150; resistances 3-4: 45/90). Checked against the 48 costs
+  Beast Training had shown in Shannon's game: 46 matched; the other 2 (Claw 4, Scorpid Poison 2 recorded as 0) were
+  a reading bug, fixed (§7).
+- Forever's new family abilities (Swipe, Web, Tendon Rip, Savage Rend, Pinch, Dismember, Dust Cloud, Mine!,
+  Trickster's Dance, Thunderstomp 4) cost 0 TP. Growl is free at every rank.
+- `ns.RankTP` prefers the shipped `tp`, then what Beast Training showed (`db.meta`); `ns.RankLevel` prefers `db.meta`.
+- Not in the data: Sonic Blast and Lava Breath (no spell IDs yet).
 
 **Hand corrections (v1.1.1, from Shannon's live play):**
 - Dash: Wolf, Cat, Boar, Tallstrider, Hyena.
@@ -261,8 +270,10 @@ Pet GUIDs on Forever use the generic creature ID 165189, so **the GUID can't tel
 Re-read triggers: `UNIT_PET`, `PET_BAR_UPDATE`, `SPELLS_CHANGED`, `UNIT_PET_TRAINING_POINTS`, pet `UNIT_LEVEL` and
 `UNIT_NAME_UPDATE`. The read waits for combat to end.
 
-**Training points:** on Forever, total TP = pet level × loyalty level. Shannon's data: a level-22 Unruly pet (loyalty 2)
-has 44 TP. An earlier guess of level × (loyalty − 1) was wrong.
+**Training points:** total TP = pet level × (loyalty level − 1) (v1.9.3, `ns.Plan.TotalTP`). A level-60 Best Friend
+has 300 (Warcraft Tavern's Forever guide) and a Rebellious pet has 0 (Shannon's level-27 Cat). v1.7.0-1.9.2 used
+pet level × loyalty, from a remembered "level-22 Unruly pet with 44 TP"; that reading is now thought to have been a
+Submissive pet. To confirm with a few pet-bar totals.
 
 ### Rank state for the summoned pet: `ns.RankPetState(r)`
 Checked in this order:
@@ -357,6 +368,7 @@ attaches to its right edge, and one border is drawn behind both windows:
    - adds it to `famCan`;
    - builds `T.live[petSpellID] = { status, lvl, tp, name, rankText, i }`.
 
+   TP is saved only from rows that aren't "used" (a rank the pet already knows shows 0; v1.9.3).
    A read with all filters on and every row's rank resolved sets `char.scanned[fam]`, which enables the "missing" state.
    An available-only read marks ranks that dropped out of the list as unavailable.
 4. The driver runs `OnUpdate` every 0.25 s: `T.FollowWindowSelection()` and `T.UpdateTrainButton()`. It ends the session
@@ -573,10 +585,15 @@ and aims Train, one build per pet.
 
 **Logic (`ns.Plan`):**
 - One plan per pet, on its record (`rec.plan`), so it follows the pet through renames and the v1.8.1 record fixes.
-- **Budget** = `P.TotalTP(target level, target loyalty)`. Target defaults to `P.MaxPetLevel()` (`GetMaxPlayerLevel()`,
-  else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's level, cap] and [1, 6], and stores the defaults as nil.
-  `P.TotalTP` = level × loyalty, the one place to change the formula (being checked: a level-27 Rebellious Cat once
-  showed 0 TP total).
+- **Budget** = `P.TotalTP(target level, target loyalty)` = level × (loyalty − 1): 300 for the full-grown pet. Target
+  defaults to `P.MaxPetLevel()` (`GetMaxPlayerLevel()`, else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's
+  level, cap] and [1, 6], and stores the defaults as nil.
+- **Four active abilities** (`P.MAX_ACTIVE`): a pet knows at most four active abilities, plus any number of passive
+  ones; pet trainer skills are passive except Growl (`P.IsPassive`). `P.ActiveCount` counts what the pet has plus
+  what the plan adds; the tray shows "Active abilities n/4", red over 4 (a warning, not a block). Passive skills'
+  names are grey in the tray.
+- `P.UpgradeCost(a)`: a planned upgrade's cost (planned rank's TP minus the current rank's); the tray's cost column
+  shows it as "+n" (or "free"), and the current rank's TP in grey for skills not being upgraded.
 - **The plan starts from what the pet has** (v1.9.2, Shannon: v1.9.0 ignored TP already spent and skills already
   known). `P.Current(a)` is the pet's rank; only a rank above it counts as planned (`P.PlannedRank`, `P.IsPlanned`),
   and `P.Toggle` refuses ranks at or below it (the click just selects).
@@ -609,8 +626,9 @@ and aims Train, one build per pet.
   rank itself), which aims Train at it while Beast Training is open. Right-click: Forever Bestiary.
 
 **Linked to the main window:**
-- Rank boxes everywhere get a ring: blue on the planned rank, bright cyan on the next rank to buy (`stylePill`), and
-  the rank tooltip says so.
+- Rank boxes everywhere get a ring (`stylePill`): **bright white on the planned rank** (Shannon's pick, v1.9.3), cyan on
+  the next rank to buy, and the rank tooltip says so. The ring covers the box's own edge (`SetAllPoints`): rank boxes
+  clip their children, so the v1.9.0 ring, 2 px outside the box, was never visible.
 - After a Train (`UI.AdvanceAfterTrain`) the selection moves to the plan's next rank to buy, that skill first.
 - When Beast Training opens (`UI.ShowForTrainer`) it starts on the plan's next rank to buy.
 
@@ -672,7 +690,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 283 checks at v1.9.2; all must pass before a push.
+- `lua5.1 tests/run.lua`. 301 checks at v1.9.3; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -680,7 +698,8 @@ and aims Train, one build per pet.
   - `SelectTrainerService`, `issecurevariable`;
   - units, the pet spellbook, TP;
   - `C_PetInfo` loyalty and happiness;
-  - texture colours (`Get/SetColorTexture`) and text alignment (`Get/SetJustifyH`);
+  - texture colours (`Get/SetColorTexture`), backdrop border colours (`Get/SetBackdropBorderColor`), `SetAllPoints`
+    and text alignment (`Get/SetJustifyH`);
   - **protection** (v1.8.2): `IsProtected()` follows WoW's rule (secure templates, plus every frame a protected frame
     is anchored to, down the chain; all anchors are recorded), and in combat `Show`, `Hide`, `SetPoint`,
     `ClearAllPoints` and `SetScale` on a protected frame are blocked and counted in `M.blocked` / `M.blockedLast`.
@@ -729,6 +748,9 @@ and aims Train, one build per pet.
 | 1.9.0 | Ignore Blizzard's own row pick on opening Beast Training | it overrode the plan's next rank to buy |
 | 1.9.1 | Build plan button parented to the title bar | the title bar's drag handle took its clicks |
 | 1.9.2 | The build plan starts from the pet's current skills and spent TP; only higher ranks can be planned | Shannon: the plan didn't account for TP already spent or skills already known |
+| 1.9.3 | Ship pet level and TP for every rank; shipped TP wins over readings; no TP from "used" rows | Shannon: the planner didn't address costs (only 28 of 152 ranks had one) |
+| 1.9.3 | TP = pet level × (loyalty − 1) | 300 at 60 Best Friend (Forever guide) and 0 when Rebellious (Shannon's Cat) |
+| 1.9.3 | Planner: upgrade costs per skill, the four-active-abilities limit, a bright white ring on planned ranks | Shannon: highlight the planned rank (white); a planner must show costs |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
@@ -757,8 +779,10 @@ and aims Train, one build per pet.
 
 - In-game check of the v1.9.0 build planner: layout of the tray (width, rows, rank boxes fitting), the framed border
   round all three, window scale with the tray open, and the plan driving Train.
-- **TP formula:** confirm total TP = pet level × loyalty with a few pets' "total" from the pet bar (the planner's
-  budget depends on it).
+- **TP formula:** confirm total TP = pet level × (loyalty − 1) with a few pets' "total" from the pet bar (the
+  planner's budget depends on it).
+- Add Sonic Blast and Lava Breath to the data (spell IDs, families) when known.
+- Shannon's saved `db.meta` still holds the two bad 0 costs (Claw 4, Scorpid Poison 2); harmless now (shipped wins).
 - Confirmed in game (Dec 3): v1.8.2 combat fix (`false false`, closing mid-fight works).
 - In-game check of v1.8.2 (done, above): in combat with Beast Training open, `/run print(PetTrainingPlusFrame:IsProtected(),
   ClassTrainerFrame:IsProtected())` should print `false false`; closing Beast Training mid-fight should close Pet
