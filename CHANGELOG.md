@@ -12,6 +12,12 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.10 (2026-12-03)
+
+- **Fixed:** after a relog, a pet could be treated as a new one ("tamed before Pet Training+"), losing sight of its
+  origin, history and build plan. Pets are now recognised by the game's own lasting pet ID, so this and renames are
+  handled properly.
+
 ## 1.9.9 (2026-12-03)
 
 - **Fixed:** Growl and other free ranks couldn't be trained on a new pet with negative training points. They cost

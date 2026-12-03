@@ -297,6 +297,23 @@ local function petGuidKey()
   return parts[#parts]
 end
 
+-- This UI session (a reload or login starts a new one): a pet's GUID tail is only trusted within one (v1.9.10).
+ns.SESSION = tostring(time()) .. ":" .. tostring(GetTime and GetTime() or 0)
+
+-- Forever's lasting pet ID (v1.9.10): the petNumber of stable slot 1, the current pet (Forever's own stable window
+-- reads its current pet the same way). Only used when slot 1 is the summoned pet (same name). Also returns the
+-- creature it was tamed from.
+function ns.CurrentPetNumber(name)
+  local get = C_StableInfo and rawget(C_StableInfo, "GetStablePetInfo")
+  if not get then return nil end
+  local info = try(get, 1)
+  if type(info) ~= "table" then return nil end
+  local n = clean(rawget(info, "petNumber"))
+  local nm = clean(rawget(info, "name"))
+  if type(n) ~= "number" or (name and nm ~= name) then return nil end
+  return n, clean(rawget(info, "creatureID"))
+end
+
 local function famFromUnit(unit)
   local name, id = try(UnitCreatureFamily, unit)
   if type(id) ~= "number" then
@@ -311,22 +328,35 @@ local function famFromUnit(unit)
 end
 ns.FamFromUnit = famFromUnit
 
--- The record of a pet (v1.9.7): the one with its GUID tail and family first, whatever it's called now (Forever keeps
--- a pet's GUID; a rename keeps its record, and its build plan). The name is only a fallback, for records without a
--- GUID or a pet whose GUID can't be read; a record with a different GUID is a different pet. Before v1.9.7 the name
--- came first, so a pet renamed to another pet's name took that pet's record and plan.
--- Retired records (v1.8.1: an older pet whose GUID a new tame took over) are never matched.
-function ns.FindPetRecord(name, fam, gk)
+-- The record of a pet (v1.9.10), whatever it's called now:
+--  1. its petNumber (Forever's lasting pet ID, ns.CurrentPetNumber), when the game gives it;
+--  2. its GUID tail, but only if seen in this session: Forever changes a pet's GUID between sessions and gives old
+--     GUIDs to other pets (Shannon's Spider, Dec 3: 4FB0863A6E at 15:40, 31DC673EB4 at 18:26; two different spiders
+--     share E6F3C72F59). v1.9.7 trusted GUIDs across sessions and so gave the Spider a new, empty record;
+--  3. its name and family: records with a tame origin first, then the most recently seen. Never a record that has a
+--     different petNumber (a different pet).
+-- Retired records (v1.8.1) are never matched.
+function ns.FindPetRecord(name, fam, gk, pn)
   local function famOk(p) return not fam or not p.fam or p.fam == fam end
+  if pn then
+    for _, p in pairs(ns.char.pets) do
+      if not p.retired and p.petNumber == pn then return p end
+    end
+  end
   if gk then
     for _, p in pairs(ns.char.pets) do
-      if not p.retired and p.guid == gk and famOk(p) then return p end
+      if not p.retired and p.guid == gk and p.guidSession == ns.SESSION and famOk(p) then return p end
     end
   end
   local best
   for _, p in pairs(ns.char.pets) do
-    if not p.retired and p.name == name and famOk(p) and not (gk and p.guid and p.guid ~= gk) then
-      if not best or (p.lastSeen or 0) > (best.lastSeen or 0) then best = p end
+    if not p.retired and p.name == name and famOk(p) and not (pn and p.petNumber and p.petNumber ~= pn) then
+      if not best then
+        best = p
+      else
+        local po, bo = p.origin ~= nil, best.origin ~= nil
+        if (po and not bo) or (po == bo and (p.lastSeen or 0) > (best.lastSeen or 0)) then best = p end
+      end
     end
   end
   return best
@@ -355,9 +385,10 @@ function ns.ReadPet()
   local total, spent = try(api(C_PetInfo, "GetPetTrainingPoints"))
   if total == nil and GetPetTrainingPoints then total, spent = try(GetPetTrainingPoints) end
   local gk = petGuidKey()
+  local pn = ns.CurrentPetNumber(name)
   local p = {
     name = name, fam = fam, famName = famName, level = level, ranks = ranks, spellsRead = any,
-    tpTotal = total, tpSpent = spent, tpFree = (total and spent) and (total - spent) or nil, guid = gk,
+    tpTotal = total, tpSpent = spent, tpFree = (total and spent) and (total - spent) or nil, guid = gk, petNumber = pn,
   }
   -- what this family can learn: everything its spellbook shows
   if fam then
@@ -368,11 +399,13 @@ function ns.ReadPet()
   -- recorder would start measuring under the old pet before the tame is recorded
   local taming = ns.tameInProgress and GetTime() - ns.tameInProgress < 60 -- a stuck flag expires after a minute
   if type(name) == "string" and name ~= "" and not taming then
-    local rec = ns.FindPetRecord(name, fam, gk)
+    local rec = ns.FindPetRecord(name, fam, gk, pn)
     if not rec then rec = ns.NewPetRecord(name, fam, gk) end
     if rec then
-      rec.name = name -- renamed: the record follows (found by its GUID)
-      rec.lastSeen, rec.guid, rec.fam, rec.level = time(), gk or rec.guid, fam or rec.fam, level or rec.level
+      rec.name = name -- renamed: the record follows (found by its petNumber, or its GUID this session)
+      rec.lastSeen, rec.fam, rec.level = time(), fam or rec.fam, level or rec.level
+      if gk then rec.guid, rec.guidSession = gk, ns.SESSION end
+      if pn then rec.petNumber = pn end
       p.rec = rec
     end
   end
@@ -631,14 +664,18 @@ local function finishTame(tm)
   local origin = {
     npc = tm.npc, name = tm.name, level = tm.level, fam = tm.fam, cls = tm.cls, where = tm.where, t = tm.t, teaches = ranks,
   }
-  -- Forever can give a new pet the GUID of one you abandoned: retire the old record so it isn't matched again (v1.8.1)
+  -- Forever reuses GUIDs: if another record had this GUID earlier this session (an abandoned pet), forget it so it
+  -- isn't matched to the new pet. (v1.8.1 retired such records outright; with GUIDs changing between sessions that
+  -- could retire a stabled pet's record, so v1.9.10 only drops the session match.)
   local gk = petGuidKey()
   if gk then
     for _, q in pairs(ns.char.pets) do
-      if q.guid == gk and not q.retired then q.retired = time() end
+      if q.guid == gk then q.guidSession = nil end
     end
   end
   local rec = ns.NewPetRecord(name, fam, gk)
+  rec.guidSession = gk and ns.SESSION or nil
+  rec.petNumber = ns.CurrentPetNumber(name)
   rec.origin = origin
   if ns.Loyalty then ns.Loyalty.OnTamed() end -- its first loyalty level is measured from the start
   local cr = ns.db.creatures[tm.npc] or {}

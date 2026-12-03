@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.9** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.10** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -222,7 +222,7 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 |---|---|---|
 | `known` | `[key] = { [rank] = { t, src } }` | ranks the hunter knows. `src` is `learned`, `trainer` or `training` (read from Beast Training, learned before logging) |
 | `scanned` | `[familyID] = time` | last *complete* Beast Training read with a pet of that family |
-| `pets` | `[id] = { id, name, fam, guid, origin, level, firstSeen, lastSeen, retired?, plan? }` | pet records. `plan = { ranks = { [key] = rank }, level?, loyalty? }` (v1.9.0; nil level/loyalty = the full-grown pet) |
+| `pets` | `[id] = { id, name, fam, guid, guidSession?, petNumber?, origin, level, firstSeen, lastSeen, retired?, plan? }` | pet records. `plan = { ranks = { [key] = rank }, level?, loyalty? }` (v1.9.0; nil level/loyalty = the full-grown pet) |
 | `petSeq` | number | next pet record ID |
 | `log` | list, newest last, capped at 1000 | `learn` and `tame` entries |
 
@@ -264,12 +264,22 @@ refreshed on `PLAYER_LEVEL_UP`.
 Reads name, family (`UnitCreatureFamily`), level, spellbook ranks (`ns.ReadPetSpells`, falling back to `IsSpellKnown`
 rank by rank), and TP (`C_PetInfo.GetPetTrainingPoints`). Then:
 - every rank in the spellbook goes into `famCan`;
-- the pet is matched to its record (`ns.FindPetRecord`) **by GUID tail and family first** (v1.9.7), whatever it's
-  called now; Forever keeps a pet's GUID for its life (Shannon). A rename therefore keeps the record, and with it the
-  origin, history and build plan; the record's name is updated to match. The name is only a fallback, for records
-  without a GUID or a pet whose GUID can't be read, and never matches a record carrying a different GUID (a different
-  pet). Before v1.9.7 the name came first: a pet renamed to another of your pets' names took that pet's record and
-  build plan (found by Shannon's question, Dec 3, and reproduced in the tests).
+- the pet is matched to its record (`ns.FindPetRecord`, v1.9.10) in this order:
+  1. **its `petNumber`**, Forever's lasting pet ID, from `C_StableInfo.GetStablePetInfo(1)` (slot 1 is the current
+     pet, as in Forever's own stable window), used only when slot 1's name is the summoned pet's (`ns.CurrentPetNumber`).
+     Confirmed in game (Dec 3): Shannon's Spider gave 2379119 before and after a relog, with `creatureID` 2563, the
+     Plains Creeper it was tamed from.
+  2. **its GUID tail, only if seen this session** (`rec.guidSession == ns.SESSION`; a reload starts a new session).
+     Covers a rename within the session when `petNumber` isn't available.
+  3. **its name and family**: records with a tame origin first, then the most recently seen. Never a record with a
+     different `petNumber`.
+
+  The record's name follows renames, and the record learns its `petNumber` and this session's GUID.
+  **The GUID tail is not a lasting ID in Forever:** it changes between sessions (Shannon's Spider: `4FB0863A6E` at
+  15:40, `31DC673EB4` at 18:26) and old tails turn up on other pets (two different spiders share `E6F3C72F59`).
+  v1.9.7 trusted it across sessions (after Shannon had understood Forever to lock it), so the Spider got a new, empty
+  record (#45): "tamed before Pet Training+" on its Bite 5. Before v1.9.7 the name came first, which worked here but
+  let a pet renamed to another pet's name take that pet's record; `petNumber` now handles both.
 
 Pet GUIDs on Forever use the generic creature ID 165189, so **the GUID can't tell you what creature the pet was**.
 Re-read triggers: `UNIT_PET`, `PET_BAR_UPDATE`, `SPELLS_CHANGED`, `UNIT_PET_TRAINING_POINTS`, pet `UNIT_LEVEL` and
@@ -471,8 +481,10 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
     attaches **no** record. Before v1.8.1 it found the old "Cat" by name, and the loyalty recorder started measuring
     under the old pet before `finishTame` ran: no origin, and no meter for level 1 (Shannon's level-27 Cat, Nov 23;
     probably also the Nov 22 Carrion Bird whose level went 10 → 7).
-  - `finishTame` sets `retired` on any older record with the new pet's GUID tail, since Forever is suspected of reusing
-    them after an abandon. `ns.FindPetRecord` and the rename lookup skip retired records.
+  - `finishTame` gives the new record its `petNumber` and this session's GUID, and clears the session GUID match
+    (`guidSession`) from any other record that had the same GUID this session (an abandoned pet). Since v1.9.10 it no
+    longer retires such records: GUIDs change between sessions and are reused, so v1.8.1's retiring could have hit a
+    stabled pet. Records retired by v1.8.1-1.9.9 stay retired.
   - A different pet with the same name but its own GUID (one in the stable) still matches its own record.
 
 ---
@@ -710,7 +722,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 328 checks at v1.9.9; all must pass before a push.
+- `lua5.1 tests/run.lua`. 334 checks at v1.9.10; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -778,6 +790,7 @@ and aims Train, one build per pet.
 | 1.9.7 | Match pet records by GUID first; the name is a fallback that never takes a record with another GUID | a pet renamed to another pet's name took that pet's record and plan; Forever keeps GUIDs (Shannon) |
 | 1.9.8 | Warn before training a rank not in the build plan; the warning's "Train anyway" is itself a secure Train | Shannon's request; an ordinary popup button can't train, and Blizzard's own Train can't be intercepted |
 | 1.9.9 | A rank's TP is only checked when it costs more than 0 | Shannon: Growl (free) was blocked on new pets with negative free TP; Blizzard only checks a cost above 0 |
+| 1.9.10 | Identify pets by Forever's `petNumber`, then the GUID only within a session, then the name (origin first); stop retiring records by GUID at tame | the GUID changes between sessions: the Spider got an empty record and "tamed before Pet Training+" (Shannon, Dec 3); `petNumber` confirmed stable across a relog |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
@@ -808,6 +821,10 @@ and aims Train, one build per pet.
   round all three, window scale with the tray open, and the plan driving Train.
 - **TP formula:** confirm total TP = pet level × (loyalty − 1) with a few pets' "total" from the pet bar (the
   planner's budget depends on it).
+- `creatureID` (from the same call) could fill in the origin of pets tamed before Pet Training+ (it's the NPC the pet
+  was tamed from), instead of `/ptp origin`.
+- Shannon's saved data has a stray empty Spider record (#45, created by the v1.9.7 bug) and a Bite 5 log entry without
+  its origin; harmless (v1.9.10 matches the Spider to #44).
 - Add Sonic Blast and Lava Breath to the data (spell IDs, families) when known.
 - Shannon's saved `db.meta` still holds the two bad 0 costs (Claw 4, Scorpid Poison 2); harmless now (shipped wins).
 - Confirmed in game (Dec 3): v1.8.2 combat fix (`false false`, closing mid-fight works).

@@ -759,7 +759,7 @@ M.advance(0.8); LY.Sample() -- a loyalty sample before the tame is recorded (as 
 M.advance(6)
 local newCat = ns.pet.rec
 check(newCat and newCat ~= oldCat and newCat.origin and newCat.origin.npc == 2385, "new Cat gets its own record with its origin")
-check(oldCat.retired, "the old Cat's record is retired (same GUID)")
+check(not oldCat.retired and oldCat.guidSession == nil, "the old Cat keeps its record but loses this session's GUID match (v1.9.10)")
 M.advance(6)
 st = LY.Status()
 check(st and st.level == 1 and st.fromStart, "new Cat: loyalty measured from the tame")
@@ -771,11 +771,18 @@ M.units.pet = nil; M.fire("UNIT_PET", "player"); M.advance(2)
 M.units.pet = { name = "Cat", level = 27, guid = "Pet-0-1-2-3-165189-0400C5", fam = 2, famName = "Cat" }
 M.fire("UNIT_PET", "player"); M.advance(2)
 check(ns.pet.rec == newCat, "summoned again: the new Cat's record")
--- a stabled pet with the same name but its own GUID still finds its own record
-local other = ns.NewPetRecord("Cat", 2, "0400D9"); other.lastSeen = 1
+-- a stabled pet with the same name finds its own record by its petNumber (Forever's lasting pet ID; v1.9.10)
+M.stableSlot1 = nil
+C_StableInfo = C_StableInfo or {}
+rawset(C_StableInfo, "GetStablePetInfo", function(i)
+  if i == 1 and M.units.pet and M.petNumber then return { name = M.units.pet.name, petNumber = M.petNumber, creatureID = 2385 } end
+end)
+local other = ns.NewPetRecord("Cat", 2, "0400D9"); other.lastSeen = 1; other.petNumber = 7001
+M.petNumber = 7001
 M.units.pet = { name = "Cat", level = 20, guid = "Pet-0-1-2-3-165189-0400D9", fam = 2, famName = "Cat" }
 M.fire("UNIT_PET", "player"); M.advance(2)
-check(ns.pet.rec == other, "another Cat with its own GUID keeps its own record")
+check(ns.pet.rec == other, "another Cat with its own petNumber keeps its own record")
+M.petNumber = nil
 -- a tame channel that never reports its end: the flag expires, and pets get records again
 M.units.target = { name = "Feral Mountain Lion", level = 27, guid = "Creature-0-1-2-3-2385-000DE0", fam = 2, famName = "Cat" }
 M.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "x", 1515)
@@ -1142,5 +1149,36 @@ check(ns.T.target and ns.T.target.r == g.rankBy[3], "Growl 3 can be chosen for T
 press(); M.advance(0.5); M.trained = nil; press(); M.advance(0.5)
 check(M.trained == "Growl Rank 3", "Growl 3 trained with negative TP (" .. tostring(M.trained) .. ")")
 ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+-- 1.9.10: a pet's GUID changes between sessions (Shannon's Spider: 4FB0863A6E, then 31DC673EB4 after a break)
+M.petNumber = nil
+local spider = ns.NewPetRecord("Spider", 3, "4FB0863A6E")
+spider.origin = { npc = 2563, name = "Plains Creeper" }; spider.lastSeen = time()
+spider.plan = { ranks = { Bite = 6 } }; spider.guidSession = ns.SESSION
+local stray = ns.NewPetRecord("Spider", 3, "AAAAAAAAAA"); stray.lastSeen = time() + 50 -- an empty record, seen later
+ns.SESSION = "next-session" -- a relog
+M.units.pet = { name = "Spider", level = 33, guid = "Pet-0-1-2-3-165189-31DC673EB4", fam = 3, famName = "Spider" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == spider, "new session, new GUID: the Spider finds its own record (the one with its tame origin)")
+check(ns.pet.rec.origin and ns.pet.rec.origin.name == "Plains Creeper" and P.PlannedRank(ns.byKey.Bite) == ns.byKey.Bite.rankBy[6],
+  "its origin and plan are there")
+-- an old GUID turning up on another pet next session isn't trusted
+local oldOne = ns.NewPetRecord("Ghost", 3, "E6F3C72F59"); oldOne.guidSession = "old-session"
+M.units.pet = { name = "Webby", level = 20, guid = "Pet-0-1-2-3-165189-E6F3C72F59", fam = 3, famName = "Spider" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec ~= oldOne and ns.pet.rec.name == "Webby", "an old pet's GUID on a different pet next session: not its record")
+-- with Forever's petNumber: a rename across sessions keeps the record; a different petNumber is never taken by name
+M.petNumber = 9100
+M.units.pet = { name = "Spider", level = 33, guid = "Pet-0-1-2-3-165189-31DC673EB4", fam = 3, famName = "Spider" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == spider and spider.petNumber == 9100, "the Spider's record learns its petNumber")
+ns.SESSION = "third-session"
+M.units.pet = { name = "Arachne", level = 34, guid = "Pet-0-1-2-3-165189-0011223344", fam = 3, famName = "Spider" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == spider and spider.name == "Arachne" and spider.origin.name == "Plains Creeper", "renamed in a later session, new GUID: found by petNumber, renamed")
+M.petNumber = 9200
+M.units.pet = { name = "Arachne", level = 20, guid = "Pet-0-1-2-3-165189-5566778899", fam = 3, famName = "Spider" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec ~= spider, "another spider named Arachne (different petNumber) doesn't get the first one's record")
+M.petNumber = nil
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")
