@@ -892,6 +892,7 @@ check(not pill.ring:IsShown(), "unplanned ranks: no ring")
 ns.UI.Show(); M.advance(0.3)
 local tray = PetTrainingPlusPlanner
 check(tray and not tray:IsShown() and ns.UI.TrayWidth() == 0, "tray closed by default")
+check(rawget(ns.UI.frame.planBtn, "_parent") == ns.UI.frame.titleBar, "Build plan button sits on the title bar (above its drag handle), so it gets clicks")
 ns.UI.frame.planBtn._scripts.OnClick(ns.UI.frame.planBtn); M.advance(0.3)
 check(tray:IsShown() and ns.db.opts.planOpen and ns.UI.TrayWidth() > 300, "Build plan button opens the tray to the right")
 check(ns.UI.frame.planBtn.label:GetText():find("<"), "button shows it's open")

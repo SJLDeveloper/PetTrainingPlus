@@ -8,6 +8,10 @@
   the next one to buy brighter, and after each Train the next planned rank is ready. One plan per pet, saved.
 - Beast Training now opens on your plan's next rank instead of Blizzard's first row.
 
+## 1.9.1 (2026-12-03)
+
+- **Fixed:** the "Build plan" button couldn't be clicked.
+
 ## 1.8.2 (2026-12-03)
 
 - **Fixed:** closing Beast Training during combat left Pet Training+ on screen with an X that did nothing until a

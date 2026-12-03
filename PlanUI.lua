@@ -174,9 +174,10 @@ function UI.BuildTray(f)
 
   tray:SetScript("OnShow", function() UI.RefreshPlan() end)
 
-  -- the button on the window that opens and closes the tray
-  local btn = h.textButton(f, "Build plan >", 104, 20)
-  btn:SetPoint("TOPRIGHT", -38, -9)
+  -- the button on the window that opens and closes the tray: a child of the title bar, which is a mouse-enabled drag
+  -- handle and would otherwise take its clicks (v1.9.1)
+  local btn = h.textButton(f.titleBar or f, "Build plan >", 104, 20)
+  btn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -38, -9)
   btn:SetScript("OnClick", function() UI.ToggleTray() end)
   h.tooltipFor(btn, function()
     GameTooltip:SetText("Build plan")

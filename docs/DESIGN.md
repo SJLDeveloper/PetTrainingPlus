@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.0** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.1** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -589,7 +589,10 @@ and aims Train, one build per pet.
   bump `P.version`), since every rank box asks.
 
 **Tray (`PetTrainingPlusPlanner`, child of the window):**
-- "Build plan >" button on the title bar (left of the X) opens and closes it; `opts.planOpen` remembers.
+- "Build plan >" button on the title bar (left of the X) opens and closes it; `opts.planOpen` remembers. It is a
+  child of the title bar (`f.titleBar`): the title bar is a mouse-enabled drag handle at the same layer as the
+  window's other children, so a button merely placed over it gets no clicks (v1.9.0 bug, fixed in v1.9.1). **Any
+  future title-bar button must be parented to `f.titleBar`.**
 - Anchored to the window's right edge (+4), full height, 360 wide. While open, `windowScale` counts its width and the
   framed border (`UI.SetFramed`) reaches round it. On its own, opening it moves the window left if the tray would run
   off screen.
@@ -663,7 +666,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 276 checks at v1.9.0; all must pass before a push.
+- `lua5.1 tests/run.lua`. 277 checks at v1.9.1; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -718,6 +721,7 @@ and aims Train, one build per pet.
 | 1.8.2 | Secure buttons anchored to the screen, following the window; hidden by alpha in combat; re-placed after every fight | anchored to the window they locked both windows in combat: Pet Training+ couldn't be closed after Beast Training closed mid-fight |
 | 1.9.0 | Build planner tray: one plan per pet against a target TP budget; clicking a rank plans it and selects what to buy on the left; Train moves through the plan | Shannon's request; choices confirmed with Shannon |
 | 1.9.0 | Ignore Blizzard's own row pick on opening Beast Training | it overrode the plan's next rank to buy |
+| 1.9.1 | Build plan button parented to the title bar | the title bar's drag handle took its clicks |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

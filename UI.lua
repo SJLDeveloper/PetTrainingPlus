@@ -1343,6 +1343,7 @@ function UI.Init()
   title:SetPoint("TOPLEFT", 4, -4)
   title:SetPoint("TOPRIGHT", -4, -4)
   title:SetHeight(26)
+  f.titleBar = title -- buttons on the title bar are its children, or its drag handle takes their clicks
   local tb = tex(title, "BACKGROUND", .16, .12, .06, 1)
   tb:SetAllPoints()
   title:EnableMouse(true)
