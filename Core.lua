@@ -395,8 +395,10 @@ function ns.RankPetState(r)
   local live = ns.T and ns.T.LiveRow(r)
   if live then
     if live.status == "available" then
-      -- Blizzard calls a rank "available" once the level is met, even when the pet can't afford it
-      if live.tp and p.tpFree and live.tp > p.tpFree then return "tp", live.tp end
+      -- Blizzard calls a rank "available" once the level is met, even when the pet can't afford it. Like Blizzard,
+      -- only a rank that costs something is checked: a free one (Growl) trains even with negative TP (v1.9.9; with
+      -- a new pet's negative free TP, 0 > free was true and Growl was blocked)
+      if live.tp and live.tp > 0 and p.tpFree and live.tp > p.tpFree then return "tp", live.tp end
       return "trainable", live.tp
     end
     local lvl = ns.RankLevel(r)
@@ -408,7 +410,7 @@ function ns.RankPetState(r)
   local lvl = ns.RankLevel(r)
   if lvl and p.level and p.level < lvl then return "level", lvl end
   local cost = ns.UpgradeCost(r)
-  if cost and p.tpFree and cost > p.tpFree then return "tp", cost end
+  if cost and cost > 0 and p.tpFree and cost > p.tpFree then return "tp", cost end
   return "trainable", cost
 end
 

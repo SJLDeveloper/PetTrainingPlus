@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.8** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.9** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -290,14 +290,14 @@ Checked in this order:
 | `below` | the pet has a higher rank |
 | `family` | `FamilyCanLearn` is false |
 | Beast Training open with this rank listed (`T.LiveRow`): | |
-| `tp` | listed as "available", but its TP cost > free TP. v1.3.3: Blizzard's "available" ignores TP |
+| `tp` | listed as "available", but its TP cost > free TP. v1.3.3: Blizzard's "available" ignores TP. **Only a cost above 0 is checked** (v1.9.9), as Blizzard does (`if isPetSkill and moneyCost > 0` in Blizzard_TrainerUI.lua): free ranks (Growl, Forever's family abilities) train even with a new pet's negative free TP; before, 0 > a negative free TP blocked them |
 | `trainable` | listed as "available" and affordable |
 | `level` / `tp` | listed as not available: pet level too low, else TP |
 | Otherwise, from saved data: | |
 | `unlearned` | the hunter doesn't know the rank |
 | `famunknown` | `FamilyCanLearn` is nil |
 | `level` | the pet's level is below the rank's level |
-| `tp` | `UpgradeCost` > free TP |
+| `tp` | `UpgradeCost` > 0 and > free TP (v1.9.9) |
 | `trainable` | anything else |
 
 `ns.UpgradeCost(r)`: the live Beast Training cost if there is one, else the rank's TP minus the TP of the rank the pet
@@ -710,7 +710,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 323 checks at v1.9.8; all must pass before a push.
+- `lua5.1 tests/run.lua`. 328 checks at v1.9.9; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -777,6 +777,7 @@ and aims Train, one build per pet.
 | 1.9.6 | "Active" and "Passive" headings, no active count; Clear plan by clicking twice | Shannon: label them and go from there; Clear plan did nothing (it needed Shift) |
 | 1.9.7 | Match pet records by GUID first; the name is a fallback that never takes a record with another GUID | a pet renamed to another pet's name took that pet's record and plan; Forever keeps GUIDs (Shannon) |
 | 1.9.8 | Warn before training a rank not in the build plan; the warning's "Train anyway" is itself a secure Train | Shannon's request; an ordinary popup button can't train, and Blizzard's own Train can't be intercepted |
+| 1.9.9 | A rank's TP is only checked when it costs more than 0 | Shannon: Growl (free) was blocked on new pets with negative free TP; Blizzard only checks a cost above 0 |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

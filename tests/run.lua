@@ -1123,5 +1123,24 @@ P.Toggle(bite.rankBy[3]); trainReady(ns.byKey["Great Stamina"], ns.byKey["Great 
 check(warn:IsShown(), "warning open")
 ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
 check(not warn:IsShown() and not warnBtn:IsShown(), "closing Beast Training closes the warning")
+-- 1.9.9: Growl costs nothing, so it trains even with negative free TP (a new pet); costed ranks still need the TP
+M.units.pet = { name = "Newbie", level = 27, guid = "Pet-0-1-2-3-165189-0400FA", fam = 2, famName = "Cat" }
+M.petSpells = { ns.byKey.Bite.rankBy[4].pet }; M.tp = { 0, 10 }
+M.fire("UNIT_PET", "player"); M.advance(2)
+local g = ns.byKey.Growl
+check(ns.pet.tpFree == -10 and ns.RankPetState(g.rankBy[3]) == "trainable", "Growl 3 with -10 TP free: trainable (saved data)")
+check(ns.RankPetState(ns.byKey.Cower.rankBy[2]) ~= "trainable", "Cower 2 (10 TP) with -10 free: not trainable")
+M.services = {}
+add("Growl", 3, 14917, 20, 0); add("Cower", 2, 1753, 15, 10)
+M.filters = { used = false, available = true, unavailable = true }
+tf:Show(); M.scroll = 0; M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+check(ns.RankPetState(g.rankBy[3]) == "trainable" and ns.RankPetState(ns.byKey.Cower.rankBy[2]) == "tp",
+  "in Beast Training: Growl 3 trainable, Cower 2 still needs the TP")
+P.Clear(); M.advance(0.3)
+ns.UI.Select(g, g.rankBy[3]); M.advance(0.5)
+check(ns.T.target and ns.T.target.r == g.rankBy[3], "Growl 3 can be chosen for Train")
+press(); M.advance(0.5); M.trained = nil; press(); M.advance(0.5)
+check(M.trained == "Growl Rank 3", "Growl 3 trained with negative TP (" .. tostring(M.trained) .. ")")
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

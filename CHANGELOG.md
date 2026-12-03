@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.9 (2026-12-03)
+
+- **Fixed:** Growl and other free ranks couldn't be trained on a new pet with negative training points. They cost
+  nothing, so they now always can, as in Blizzard's own window.
+
 ## 1.9.8 (2026-12-03)
 
 - **Plan warning.** With a build plan, Pet Training+'s Train button asks before training a skill that isn't in the
