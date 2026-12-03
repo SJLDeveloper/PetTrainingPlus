@@ -2,7 +2,13 @@ package.path = "./tests/?.lua;" .. package.path
 local M = require("mock")
 local DIR = "./"
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Core.lua", "Trainer.lua", "Bestiary.lua", "Loyalty.lua", "UI.lua" }) do
+-- load the addon's files in the toc's order (so a new file can't be left out of the tests)
+local files = {}
+for line in io.lines(DIR .. "PetTrainingPlus.toc") do
+  if line:match("^[%w_]+%.lua$") then files[#files + 1] = line end
+end
+assert(#files >= 7, "toc lists the addon files")
+for _, file in ipairs(files) do
   local chunk = assert(loadfile(DIR .. file))
   chunk("PetTrainingPlus", ns)
 end
@@ -823,5 +829,121 @@ win._left = 420; M.advance(0.3)
 p = { act:GetPoint() }
 check(math.abs(p[4] - (win:GetRight() - 12)) < 0.01, "and moves with it")
 ns.UI.Hide(true); M.advance(0.3)
+-- 1.9.0: build planner. One plan per pet, against the TP of a target pet level and loyalty.
+local P = ns.Plan
+M.units.pet = { name = "Whiskers", level = 22, guid = "Pet-0-1-2-3-165189-0400E1", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+local whiskers = ns.pet.rec
+check(whiskers and whiskers.name == "Whiskers", "planner: Whiskers (cat) summoned")
+local plan = P.Get()
+check(plan and next(plan.ranks) == nil and P.Budget(plan) == 360, "new plan: empty, budget 360 TP (level 60 × Best Friend)")
+local learn = {}
+for _, a in ipairs(P.Learnable(2)) do learn[a.key] = true end
+check(learn.Bite and learn.Claw and learn.Prowl and learn.Dash and learn.Growl and not learn["Lightning Breath"] and not learn.Thunderstomp,
+  "a cat can plan Bite, Claw, Prowl, Dash, Growl; not Lightning Breath or Thunderstomp")
+local bite = ns.byKey.Bite
+local b3 = bite.rankBy[3]
+check(P.Toggle(b3) and P.IsPlanned(b3) and P.PlannedRank(bite) == b3, "plan Bite 3")
+check(select(1, P.Cost()) == (ns.RankTP(b3) or 0), "cost = Bite 3's TP (" .. tostring(ns.RankTP(b3)) .. ")")
+P.Toggle(bite.rankBy[5])
+check(P.PlannedRank(bite).r == 5 and not P.IsPlanned(b3), "planning Bite 5 replaces Bite 3")
+P.Toggle(bite.rankBy[5])
+check(P.PlannedRank(bite) == nil, "clicking the planned rank again drops it")
+-- target: never below the pet's level, never above the cap; defaults stored as nil
+P.SetTarget(40, 3)
+check(P.Budget(P.Get()) == 120, "target level 40, Submissive: 120 TP")
+P.SetTarget(5, 0)
+local tl, tloy = P.Target(P.Get())
+check(tl == 22 and tloy == 1, "target can't go below the pet's level or loyalty 1")
+P.SetTarget(99, 9)
+check(P.Get().level == nil and P.Get().loyalty == nil and P.Budget(P.Get()) == 360, "target capped at 60, Best Friend (stored as the default)")
+-- next to buy: the highest rank up to the plan that the pet can train now
+local trainA, trainR
+for _, a in ipairs(P.Learnable(2)) do
+  for _, r in ipairs(a.ranks) do
+    if ns.IsKnown(r) and ns.RankPetState(r) == "trainable" then trainA, trainR = a, r end
+  end
+  if trainA then break end
+end
+check(trainR ~= nil, "a rank Whiskers can train now: " .. tostring(trainR and (trainR.a.key .. " " .. trainR.r)))
+P.Toggle(trainA.rankBy[trainA.maxRank])
+check(P.NextFor(trainA) == trainR and P.NextBuy() == trainR, "planned the top rank: next to buy is the highest trainable now")
+-- a rank above the target level is flagged
+P.SetTarget(25, nil)
+local top = trainA.rankBy[trainA.maxRank]
+check(P.OverLevel(top) == ((ns.RankLevel(top) or 0) > 25), "ranks above the target pet level are flagged")
+P.SetTarget(60, nil)
+-- per pet: another pet has its own (empty) plan; back to Whiskers, the plan is still there
+M.units.pet = { name = "Gray Bear", level = 30, guid = "Pet-0-1-2-3-165189-0400F2", fam = 4, famName = "Bear" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec ~= whiskers and not P.HasPlan(), "another pet: its own empty plan")
+M.units.pet = { name = "Whiskers", level = 22, guid = "Pet-0-1-2-3-165189-0400E1", fam = 2, famName = "Cat" }
+M.fire("UNIT_PET", "player"); M.advance(2)
+check(ns.pet.rec == whiskers and P.HasPlan() and P.PlannedRank(trainA) ~= nil, "back to Whiskers: its plan is kept (saved on the pet's record)")
+-- the main window: planned ranks get a ring, brighter on the next to buy; the tooltip says so
+local pill = ns.UI.H.makePill(UIParent)
+ns.UI.H.stylePill(pill, trainR)
+check(pill.ring:IsShown() and pill.planned == "next", "main list: the next rank to buy is ringed")
+ns.UI.H.stylePill(pill, top)
+check((top == trainR) or (pill.ring:IsShown() and pill.planned == "planned"), "main list: the planned rank is ringed")
+ns.UI.H.stylePill(pill, ns.byKey.Growl.rankBy[1])
+check(not pill.ring:IsShown(), "unplanned ranks: no ring")
+-- the tray
+ns.UI.Show(); M.advance(0.3)
+local tray = PetTrainingPlusPlanner
+check(tray and not tray:IsShown() and ns.UI.TrayWidth() == 0, "tray closed by default")
+ns.UI.frame.planBtn._scripts.OnClick(ns.UI.frame.planBtn); M.advance(0.3)
+check(tray:IsShown() and ns.db.opts.planOpen and ns.UI.TrayWidth() > 300, "Build plan button opens the tray to the right")
+check(ns.UI.frame.planBtn.label:GetText():find("<"), "button shows it's open")
+local found
+for _, c in ipairs(tray._children) do
+  if c.a == bite then found = c end
+end
+check(found and found:IsShown(), "tray lists Bite for the cat")
+check(tray.bar.text:GetText():find("/ 360 TP planned"), "budget: " .. tray.bar.text:GetText())
+check(tray.nextBtn.label:GetText():find("Next: "), "next to buy shown: " .. tray.nextBtn.label:GetText())
+-- click a rank in the tray: planned, and selected on the left (what to buy now towards it)
+local bp
+for _, pl in ipairs(found.pills) do if pl.r == bite.rankBy[bite.maxRank] then bp = pl end end
+bp._scripts.OnClick(bp, "LeftButton"); M.advance(0.3)
+check(P.PlannedRank(bite) == bite.rankBy[bite.maxRank], "tray click plans Bite " .. bite.maxRank)
+check(ns.UI.state.ability == bite and ns.UI.state.rank == (P.NextFor(bite) or bite.rankBy[bite.maxRank]),
+  "and selects on the left what to buy now towards it: Bite " .. tostring(ns.UI.state.rank and ns.UI.state.rank.r))
+-- over budget: red, and says so
+for _, a in ipairs(P.Learnable(2)) do
+  for k = a.maxRank, 1, -1 do
+    local r = a.rankBy[k]
+    if r and ns.RankTP(r) and ns.RankTP(r) > 0 and not P.PlannedRank(a) then P.Toggle(r); break end
+  end
+end
+M.advance(0.3)
+local planned, unk = P.Cost()
+check(planned > 22, "planned ranks with known costs: " .. planned .. " TP")
+P.SetTarget(22, 1)
+M.advance(0.3)
+check(tray.over and tray.bar.text:GetText():find("over budget"), "over budget flagged: " .. tray.bar.text:GetText())
+P.SetTarget(60, 6)
+-- after training: on to the next rank the plan buys
+ns.UI.AdvanceAfterTrain(ns.byKey.Growl.rankBy[1])
+check(ns.UI.state.rank == P.NextBuy(ns.byKey.Growl), "after training: the next planned rank to buy is selected")
+-- framed with Beast Training: the border reaches round the tray. Blizzard picks its first row by itself on open.
+tf:Show(); M.rebuildRows(); tf.selectedService = M.rows[1].displayIndex; M.selection = M.rows[1]:GetID()
+M.fire("TRAINER_SHOW"); M.advance(2.5)
+local bk = PetTrainingPlusFrameBack
+local reachesTray = false
+for _, a in ipairs(rawget(bk, "_anchors") or {}) do if a == tray then reachesTray = true end end
+check(ns.T.wrapped and reachesTray, "framed: the border goes round the tray too")
+check(ns.UI.state.rank == P.NextBuy(), "Beast Training opens on the next rank the plan buys")
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+-- closing the tray
+ns.UI.Show(); M.advance(0.3)
+ns.UI.frame.planBtn._scripts.OnClick(ns.UI.frame.planBtn); M.advance(0.3)
+check(not tray:IsShown() and not ns.db.opts.planOpen and ns.UI.TrayWidth() == 0, "Build plan button closes the tray")
+-- no pet: the tray says so
+ns.UI.ToggleTray(true)
+M.units.pet = nil; M.fire("UNIT_PET", "player"); M.advance(2)
+check(tray.empty:IsShown() and tray.empty:GetText():find("Summon a pet"), "no pet: " .. tostring(tray.empty:GetText()))
+ns.UI.ToggleTray(false)
+ns.UI.Hide(true)
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

@@ -187,6 +187,14 @@ function UI.RankTooltip(r)
   end
   local ps = petCell(r)
   if ns.pet and ps ~= "" then GameTooltip:AddLine((ns.pet.name or "Pet") .. ": " .. ps, 1, 1, 1) end
+  local P = ns.Plan
+  if P and (P.IsPlanned(r) or P.NextBuyCached() == r) then
+    if P.NextBuyCached() == r then
+      GameTooltip:AddLine("In " .. (ns.pet and ns.pet.name or "your pet") .. "'s build plan: the next rank to buy.", .55, 1, 1, true)
+    else
+      GameTooltip:AddLine("In " .. (ns.pet and ns.pet.name or "your pet") .. "'s build plan.", .4, .8, 1, true)
+    end
+  end
   bestiaryHint()
 end
 
@@ -209,6 +217,11 @@ local function makePill(parent)
     p.stripes.bands[k] = t
   end
   p.stripes:Hide()
+  -- build plan (v1.9.0): a cyan ring on the rank planned for this pet (brighter on the next one to buy)
+  p.ring = CreateFrame("Frame", nil, p, "BackdropTemplate")
+  p.ring:SetPoint("TOPLEFT", -2, 2)
+  p.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+  p.ring:Hide()
   p.top = CreateFrame("Frame", nil, p)
   p.top:SetAllPoints()
   p.top:SetFrameLevel(p:GetFrameLevel() + 3)
@@ -245,7 +258,20 @@ local function stylePill(p, r)
     p.text:SetTextColor(s[3][1], s[3][2], s[3][3])
   end
   p.text:SetText(r.r)
+  local P = ns.Plan
+  local nextBuy = P and P.NextBuyCached() == r
+  if P and (nextBuy or P.IsPlanned(r)) then
+    backdrop(p.ring, { 0, 0, 0, 0 }, nextBuy and { .55, 1, 1, 1 } or { .25, .70, .95, .9 }, 2)
+    p.ring:Show()
+    p.planned = nextBuy and "next" or "planned"
+  else
+    p.ring:Hide()
+    p.planned = nil
+  end
 end
+-- shared with the build planner tray (PlanUI.lua)
+UI.H = { tex = tex, fs = fs, backdrop = backdrop, textButton = textButton, makePill = makePill, stylePill = stylePill,
+  tooltipFor = tooltipFor, rightClick = rightClick, STYLE = STYLE }
 
 -- ------------------------------------------------------------------ list of abilities
 local listRows = {}
@@ -496,6 +522,15 @@ end
 -- After training rank r: the next rank of that skill your pet can train now, else simply the next rank (its row then
 -- shows what it still needs), else stay on r.
 function UI.AdvanceAfterTrain(r)
+  -- with a build plan: on to the next rank the plan buys (this skill first)
+  local P = ns.Plan
+  local nb = P and P.HasPlan() and P.NextBuy(r.a)
+  if nb then
+    state.ability, state.rank = nb.a, nb
+    if T.beast then T.SetTarget(nb) end
+    UI.Refresh()
+    return
+  end
   local a = r.a
   local nextR
   for k = r.r + 1, a.maxRank do
@@ -961,7 +996,8 @@ function UI.SetFramed(on)
     local b = getBack()
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", tf, "TOPLEFT", -10, 10)
-    b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 8, -8)
+    local right = (UI.tray and UI.tray:IsShown()) and UI.tray or f -- the build plan tray, when open, is inside it
+    b:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 8, -8)
     -- (Blizzard's window can be taller than ours: reach its bottom too)
     local tb, fb = ns.clean(tf:GetBottom()), ns.clean(f:GetBottom())
     local te, fe = ns.clean(tf:GetEffectiveScale()) or 1, ns.clean(f:GetEffectiveScale()) or 1
@@ -969,7 +1005,7 @@ function UI.SetFramed(on)
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", tf, "TOPLEFT", -10, 10)
       b:SetPoint("BOTTOM", tf, "BOTTOM", 0, -10)
-      b:SetPoint("RIGHT", f, "RIGHT", 8, 0)
+      b:SetPoint("RIGHT", right, "RIGHT", 8, 0)
     end
     b:Show()
   elseif back then
@@ -1221,7 +1257,7 @@ local function windowScale()
       local ue = ns.clean(UIParent:GetEffectiveScale()) or 1
       if r and te then room = uw - (r * te / ue) - 30 end
     end
-    s = math.min(s, room / BASE_W)
+    s = math.min(s, room / (BASE_W + (UI.TrayWidth and UI.TrayWidth() or 0)))
   end
   return math.max(s, 0.6)
 end
@@ -1429,6 +1465,7 @@ function UI.Init()
 
   buildSkills(f)
   buildLog(f)
+  if UI.BuildTray then UI.BuildTray(f) end -- the build plan tray (PlanUI.lua)
   UI.ApplyLayout()
 
   f.footerText = fs(f, "GameFontHighlightSmall")
@@ -1493,6 +1530,7 @@ function UI.Refresh()
     UI.RefreshLog()
   end
   UI.OnTrainState()
+  if UI.RefreshPlan then UI.RefreshPlan() end
 end
 
 function UI.Show(tab)
@@ -1554,8 +1592,12 @@ function UI.ShowForTrainer()
   state.tab = "skills"
   if ns.db.opts.filter == "known" then ns.db.opts.filter = "all" end
   f:Show()
-  -- start on what this pet can train now
-  if not state.ability or ns.RankPetState(state.rank or state.ability.ranks[1]) == "family" then
+  -- start on the next rank the build plan buys, else on what this pet can train now
+  local P = ns.Plan
+  local nb = P and P.HasPlan() and P.NextBuy()
+  if nb then
+    state.ability, state.rank = nb.a, nb
+  elseif not state.ability or ns.RankPetState(state.rank or state.ability.ranks[1]) == "family" then
     for _, a in ipairs(ns.Abilities) do
       if bestTrainable(a) then state.ability = a; break end
     end

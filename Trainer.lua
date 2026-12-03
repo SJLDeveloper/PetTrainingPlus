@@ -192,6 +192,7 @@ function T.BeginBeast()
   local fresh = not T.beast
   T.beast, T.npcTrainerOpen = true, false
   T.target, T.mode = nil, "select"
+  T.autoPickUntil = GetTime() + T.AUTO_PICK_SEC
   ns.ReadPet()
   -- a new session, or Beast Training shown again for another pet: read everything again
   if fresh or (ns.pet and T.liveFam ~= ns.pet.fam) then
@@ -484,12 +485,21 @@ function T.AfterTrain(r, tries)
 end
 
 -- You clicked a row in Blizzard's list: our window follows (skill, rank and Train button).
+-- When Beast Training opens, Blizzard selects its first learnable row by itself (ClassTrainer_SelectNearestLearnableSkill).
+-- That pick isn't yours, so it doesn't move our selection (v1.9.0: it overrode the build plan's next rank to buy): the
+-- first change seen within a second of opening is taken as Blizzard's. Your clicks after that are followed.
+T.AUTO_PICK_SEC = 1
 function T.FollowWindowSelection()
   local f = trainerFrame()
   if not (T.beast and f) or ns.InCombat() then return end
   local sel = f.selectedService
   if sel == T.lastWindowSel then return end
   T.lastWindowSel = sel
+  if T.autoPickUntil then
+    local auto = GetTime() < T.autoPickUntil
+    T.autoPickUntil = nil
+    if auto then return end
+  end
   if not sel then return end
   local map = f.displayIndexToSkillIndex
   local idx = (type(map) == "table" and map[sel]) or sel

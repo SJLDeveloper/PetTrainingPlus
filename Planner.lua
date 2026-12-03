@@ -1,0 +1,186 @@
+-- Pet Training+ · build planner: one saved build per pet, planned against a training-point budget for a target pet
+-- level and loyalty (by default the full-grown pet), and the next rank to buy to get there.
+local _, ns = ...
+local P = {}
+ns.Plan = P
+
+local try, clean = ns.try, ns.clean
+
+P.LOYALTY_MAX = 6
+P.DEFAULT_MAX_LEVEL = 60
+
+-- The highest pet level: pets can't outlevel you, so the game's level cap.
+function P.MaxPetLevel()
+  local cap = GetMaxPlayerLevel and clean(try(GetMaxPlayerLevel))
+  if type(cap) == "number" and cap > 0 then return cap end
+  return P.DEFAULT_MAX_LEVEL
+end
+
+-- Total training points a pet has at a pet level and loyalty level. Forever: pet level × loyalty level (Shannon's
+-- level-22 Unruly pet had 44). Being checked against more pets (a level-27 Rebellious Cat once showed 0); this is the
+-- one place to change it.
+function P.TotalTP(level, loyalty)
+  if not (level and loyalty) then return nil end
+  return level * loyalty
+end
+
+-- The current pet's record and plan (created on first use). nil with no pet, or a pet without a record yet.
+function P.Record()
+  return ns.pet and ns.pet.rec
+end
+
+function P.Get(rec)
+  rec = rec or P.Record()
+  if not rec then return nil end
+  rec.plan = rec.plan or { ranks = {} }
+  rec.plan.ranks = rec.plan.ranks or {}
+  return rec.plan
+end
+
+-- Target pet level and loyalty: what the plan was set to, else the full-grown pet.
+function P.Target(plan)
+  local lvl = plan and plan.level or P.MaxPetLevel()
+  local loy = plan and plan.loyalty or P.LOYALTY_MAX
+  return lvl, loy
+end
+
+function P.SetTarget(level, loyalty)
+  local plan = P.Get()
+  if not plan then return end
+  local maxL = P.MaxPetLevel()
+  local curLvl = ns.pet and ns.pet.level or 1
+  if level then plan.level = math.max(curLvl, math.min(maxL, level)) end
+  if loyalty then plan.loyalty = math.max(1, math.min(P.LOYALTY_MAX, loyalty)) end
+  if plan.level == maxL then plan.level = nil end
+  if plan.loyalty == P.LOYALTY_MAX then plan.loyalty = nil end
+  ns.Changed()
+end
+
+function P.Budget(plan)
+  local lvl, loy = P.Target(plan)
+  return P.TotalTP(lvl, loy)
+end
+
+-- Skills this pet's family can learn, in list order (general skills included).
+function P.Learnable(fam)
+  local out = {}
+  for _, a in ipairs(ns.Abilities) do
+    if ns.FamilyCanLearn(fam, a) == true then out[#out + 1] = a end
+  end
+  return out
+end
+
+function P.PlannedRank(a, plan)
+  plan = plan or P.Get()
+  local n = plan and plan.ranks[a.key]
+  return n and a.rankBy[n] or nil
+end
+
+function P.IsPlanned(r)
+  local pr = P.PlannedRank(r.a)
+  return pr ~= nil and pr == r
+end
+
+-- Plan rank r of its skill (nil: drop the skill from the plan). Clicking the planned rank again drops it.
+function P.Toggle(r)
+  local plan = P.Get()
+  if not plan then return nil end
+  local key = r.a.key
+  if plan.ranks[key] == r.r then plan.ranks[key] = nil else plan.ranks[key] = r.r end
+  ns.Changed()
+  return plan.ranks[key] ~= nil
+end
+
+function P.Clear()
+  local plan = P.Get()
+  if not plan then return end
+  plan.ranks = {}
+  ns.Changed()
+end
+
+-- What the plan costs: training a higher rank refunds the lower one, so a skill costs its planned rank's TP.
+-- Returns total, number of planned ranks whose cost isn't known yet.
+function P.Cost(plan)
+  plan = plan or P.Get()
+  local total, unknown = 0, 0
+  if not plan then return 0, 0 end
+  for key, n in pairs(plan.ranks) do
+    local a = ns.byKey[key]
+    local r = a and a.rankBy[n]
+    if r then
+      local tp = ns.RankTP(r)
+      if tp then total = total + tp else unknown = unknown + 1 end
+    end
+  end
+  return total, unknown
+end
+
+-- A planned rank the pet can't reach: it needs a higher pet level than the target.
+function P.OverLevel(r, plan)
+  local lvl = P.Target(plan)
+  local need = ns.RankLevel(r)
+  return need ~= nil and need > lvl
+end
+
+-- For one skill: the rank to buy now towards its planned rank (the highest one between the pet's rank and the plan
+-- that it can train right now), or nil.
+function P.NextFor(a, plan)
+  local pr = P.PlannedRank(a, plan)
+  if not pr then return nil end
+  local cur = ns.pet and ns.pet.ranks[a.key] or 0
+  for k = pr.r, cur + 1, -1 do
+    local r = a.rankBy[k]
+    if r and ns.IsKnown(r) and ns.RankPetState(r) == "trainable" then return r end
+  end
+  return nil
+end
+
+-- The next rank to buy for the whole plan: the preferred skill first (the one just trained), then list order.
+function P.NextBuy(prefer)
+  local plan = P.Get()
+  if not plan or not next(plan.ranks) then return nil end
+  if prefer then
+    local r = P.NextFor(prefer, plan)
+    if r then return r end
+  end
+  for _, a in ipairs(ns.Abilities) do
+    local r = P.NextFor(a, plan)
+    if r then return r end
+  end
+  return nil
+end
+
+-- The next rank to buy, worked out once per frame and again whenever anything changes (each rank box asks).
+P.version = 0
+local origChanged = ns.Changed
+ns.Changed = function(...)
+  P.version = P.version + 1
+  return origChanged(...)
+end
+local cacheT, cacheV, cacheR, cacheRec
+function P.NextBuyCached()
+  local now = GetTime and GetTime() or 0
+  local rec = ns.pet and ns.pet.rec
+  if now ~= cacheT or P.version ~= cacheV or rec ~= cacheRec then
+    cacheT, cacheV, cacheRec = now, P.version, rec
+    cacheR = P.NextBuy()
+  end
+  return cacheR
+end
+
+function P.HasPlan()
+  local plan = ns.pet and ns.pet.rec and ns.pet.rec.plan
+  return plan ~= nil and plan.ranks ~= nil and next(plan.ranks) ~= nil
+end
+
+-- Planned ranks still to buy (the pet hasn't got them yet): count.
+function P.Remaining(plan)
+  plan = plan or P.Get()
+  local n = 0
+  if not plan then return 0 end
+  for key, rk in pairs(plan.ranks) do
+    local cur = ns.pet and ns.pet.ranks[key] or 0
+    if cur < rk then n = n + 1 end
+  end
+  return n
+end

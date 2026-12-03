@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.8.2** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.0** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -33,15 +33,18 @@ Owner: Shannon (GitHub `SJLDeveloper`). Repo: public, https://github.com/SJLDeve
 | `Trainer.lua` | Beast Training: reading it, the framed layout, the secure Select/Train buttons |
 | `Bestiary.lua` | Forever Bestiary link |
 | `Loyalty.lua` | Loyalty display and the loyalty recorder |
+| `Planner.lua` | Build planner logic (`ns.Plan`): per-pet plans, TP budget, cost, next rank to buy |
 | `UI.lua` | The window: skill list, detail panel, log tab, pet bar, framing, ESC handling |
+| `PlanUI.lua` | The build plan tray (a side panel to the right of the window) |
 | `tests/mock.lua`, `tests/run.lua` | Mock WoW API and the test run (`lua5.1 tests/run.lua`) |
 | `docs/DESIGN.md` | This document (not shipped in the release zip) |
 | `CLAUDE.md` | Standing instructions for Claude sessions working on this repo (not shipped) |
 | `README.md`, `LICENSE` | User-facing description and credits; MIT plus data credits |
 | `CHANGELOG.md` | Release notes per public version (not shipped; pasted into CurseForge) |
 
-Load order (toc): Data, Core, Trainer, Bestiary, Loyalty, UI. Every file shares the addon namespace `ns`. The modules
-are `ns.T` (Trainer), `ns.B` (Bestiary), `ns.Loyalty`, and `ns.UI`.
+Load order (toc): Data, Core, Trainer, Bestiary, Loyalty, Planner, UI, PlanUI. Every file shares the addon namespace
+`ns`. The modules are `ns.T` (Trainer), `ns.B` (Bestiary), `ns.Loyalty`, `ns.Plan`, and `ns.UI`. The tests load the
+files in the toc's order (v1.9.0), so a new file can't be left out of them.
 
 **Places the code lives:**
 - Cloud session working copy: `/home/claude/pettrainingplus`. Commits and pushes are made from here.
@@ -60,7 +63,7 @@ are `ns.T` (Trainer), `ns.B` (Bestiary), `ns.Loyalty`, and `ns.UI`.
 4. Commit and push.
 5. Pull on the device.
 6. Copy the addon files to AddOns.
-7. Build `PetTrainingPlus-<version>.zip` in the device clone. The zip is git-ignored. It holds the toc, the six `.lua`
+7. Build `PetTrainingPlus-<version>.zip` in the device clone. The zip is git-ignored. It holds the toc, the `.lua`
    files, README and LICENSE inside a `PetTrainingPlus/` folder; no tests, no docs. Delete the previous zip.
 
 **Public releases** (from v1.8.1):
@@ -199,7 +202,7 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 | `famNames` | `[familyID] = name` | family names in the client's language |
 | `locNames` | `[lowercase local name] = key` | localized skill names → English key |
 | `creatures` | `[npcID] = { name, teaches = {key=rank}, t }` | what each tamed creature knew |
-| `opts` | `replace=true, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3` | settings |
+| `opts` | `replace=true, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`planOpen`: the build plan tray is open) |
 | `pos` | `{ point, rel, x, y }` | window position on its own. (`trainerPos` is a leftover from before v1.5: while attached, dragging moves Blizzard's window, so it is no longer written) |
 | `loyalty` | see §10 | loyalty recorder |
 | `directWorked`, `directNoEvent` | counters | direct-select attempts (v1.3.2; it skips itself after two "no event" results) |
@@ -210,7 +213,7 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 |---|---|---|
 | `known` | `[key] = { [rank] = { t, src } }` | ranks the hunter knows. `src` is `learned`, `trainer` or `training` (read from Beast Training, learned before logging) |
 | `scanned` | `[familyID] = time` | last *complete* Beast Training read with a pet of that family |
-| `pets` | `[id] = { id, name, fam, guid, origin, level, firstSeen, lastSeen }` | pet records |
+| `pets` | `[id] = { id, name, fam, guid, origin, level, firstSeen, lastSeen, retired?, plan? }` | pet records. `plan = { ranks = { [key] = rank }, level?, loyalty? }` (v1.9.0; nil level/loyalty = the full-grown pet) |
 | `petSeq` | number | next pet record ID |
 | `log` | list, newest last, capped at 1000 | `learn` and `tame` entries |
 
@@ -378,6 +381,10 @@ attaches to its right edge, and one border is drawn behind both windows:
     then `T.AfterTrain`.
 - **The rank is off screen:** Blizzard's list is outlined with "Scroll down/up to <rank>", and the player scrolls it with
   the mouse wheel. The row is picked up as soon as it is drawn. This is the accepted cost of not being allowed to scroll.
+- **Blizzard's own pick on open** (v1.9.0): when Beast Training opens, Blizzard selects its first learnable row by
+  itself. `T.FollowWindowSelection` takes the first change within `T.AUTO_PICK_SEC` (1 s) of `BeginBeast` as that pick
+  and doesn't follow it; before v1.9.0 it overrode our starting rank (unnoticed while both picked the same row, but not
+  with a build plan).
 - **Clicking a row in Blizzard's list** → `T.FollowWindowSelection` selects the same rank in our window, and Train is
   ready in one press. Blizzard's own Train button keeps working.
 - **After training** (v1.2.1): `T.AfterTrain` waits a few seconds (four retries, 0.6 s apart) for the pet's spellbook to show the rank. Then
@@ -558,6 +565,46 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 
 ---
 
+## 10a. Build planner (Planner.lua, PlanUI.lua; v1.9.0)
+
+Shannon's design (Dec 3): an optional side tray to the right of the window for planning a pet's build. Choices made
+with Shannon: a target budget (default the full-grown pet), every rank the family can learn, a click selects the rank
+and aims Train, one build per pet.
+
+**Logic (`ns.Plan`):**
+- One plan per pet, on its record (`rec.plan`), so it follows the pet through renames and the v1.8.1 record fixes.
+- **Budget** = `P.TotalTP(target level, target loyalty)`. Target defaults to `P.MaxPetLevel()` (`GetMaxPlayerLevel()`,
+  else 60) and Best Friend (6); `P.SetTarget` clamps to [pet's level, cap] and [1, 6], and stores the defaults as nil.
+  `P.TotalTP` = level × loyalty, the one place to change the formula (being checked: a level-27 Rebellious Cat once
+  showed 0 TP total).
+- **Cost** (`P.Cost`): a skill costs its planned rank's TP (training a higher rank refunds the lower). Ranks with no
+  known TP are counted separately ("+N unknown").
+- **Skills offered** (`P.Learnable(fam)`): every ability where `FamilyCanLearn` is true, including ones the hunter
+  hasn't learned (the rank boxes show that, as on the left).
+- `P.Toggle(r)`: plans rank r, or drops the skill if r was its planned rank.
+- `P.OverLevel(r)`: the rank needs a pet level above the target (dimmed in the tray).
+- **Next to buy** (`P.NextFor(a)`, `P.NextBuy(prefer)`): for each planned skill, the highest rank between the pet's
+  rank and the planned one that the hunter knows and `RankPetState` calls trainable; the preferred skill (the one just
+  trained) first, then list order. `P.NextBuyCached()` keeps it per frame and per change (it wraps `ns.Changed` to
+  bump `P.version`), since every rank box asks.
+
+**Tray (`PetTrainingPlusPlanner`, child of the window):**
+- "Build plan >" button on the title bar (left of the X) opens and closes it; `opts.planOpen` remembers.
+- Anchored to the window's right edge (+4), full height, 360 wide. While open, `windowScale` counts its width and the
+  framed border (`UI.SetFramed`) reaches round it. On its own, opening it moves the window left if the tray would run
+  off screen.
+- Contents: pet name; target pet level and loyalty steppers; budget bar (planned / budget TP, red when over); "Now: Lv,
+  TP total, free, N planned to buy"; a row per learnable skill (icon, name, rank boxes, planned rank's TP; mouse
+  wheel scrolls); "Next: <skill> <rank> (TP)" button; "Clear plan" (shift-click).
+- **Click a rank** (`UI.PlanClick`): plan it (or drop it), then `UI.Select` the rank to buy now towards it (or the
+  rank itself), which aims Train at it while Beast Training is open. Right-click: Forever Bestiary.
+
+**Linked to the main window:**
+- Rank boxes everywhere get a ring: blue on the planned rank, bright cyan on the next rank to buy (`stylePill`), and
+  the rank tooltip says so.
+- After a Train (`UI.AdvanceAfterTrain`) the selection moves to the plan's next rank to buy, that skill first.
+- When Beast Training opens (`UI.ShowForTrainer`) it starts on the plan's next rank to buy.
+
 ## 11. The window (UI.lua)
 
 - Size: 790×560 at scale 1.3 (`/ptp scale 0.6–2`).
@@ -616,7 +663,7 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 243 checks at v1.8.2; all must pass before a push.
+- `lua5.1 tests/run.lua`. 276 checks at v1.9.0; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -669,6 +716,8 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 | 1.8.1 | No pet record during a tame; retire records whose GUID a new tame takes over | a new "Cat" was filed under an old "Cat": no origin, no level-1 meter |
 | 1.8.1 | **First public release** (CurseForge), shipped as tested; level-1 loyalty estimate left at 18,000 shipped | Shannon: ship now, refine later. Level 1 varies (14,060–17,005 on clean tames), noted as a known limitation |
 | 1.8.2 | Secure buttons anchored to the screen, following the window; hidden by alpha in combat; re-placed after every fight | anchored to the window they locked both windows in combat: Pet Training+ couldn't be closed after Beast Training closed mid-fight |
+| 1.9.0 | Build planner tray: one plan per pet against a target TP budget; clicking a rank plans it and selects what to buy on the left; Train moves through the plan | Shannon's request; choices confirmed with Shannon |
+| 1.9.0 | Ignore Blizzard's own row pick on opening Beast Training | it overrode the plan's next rank to buy |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
@@ -695,7 +744,12 @@ Second pet, Shannon's Wind Serpent (fresh tame Nov 23, pet level 25–26, v1.8.0
 - Level 1 shipped value: decide after the above (time-based ~13 min, ≈ 16,000 at rate 20, vs today's 18,000). Note
   your own estimate currently averages the three rate-second values (~12,900), pulled down by the unhappy start.
 
-- In-game check of v1.8.2: in combat with Beast Training open, `/run print(PetTrainingPlusFrame:IsProtected(),
+- In-game check of the v1.9.0 build planner: layout of the tray (width, rows, rank boxes fitting), the framed border
+  round all three, window scale with the tray open, and the plan driving Train.
+- **TP formula:** confirm total TP = pet level × loyalty with a few pets' "total" from the pet bar (the planner's
+  budget depends on it).
+- Confirmed in game (Dec 3): v1.8.2 combat fix (`false false`, closing mid-fight works).
+- In-game check of v1.8.2 (done, above): in combat with Beast Training open, `/run print(PetTrainingPlusFrame:IsProtected(),
   ClassTrainerFrame:IsProtected())` should print `false false`; closing Beast Training mid-fight should close Pet
   Training+; and the Train button and X should sit in place and follow the window when dragged.
 - In-game check of the v1.8.0 loyalty bar: that it fits between the pet details and the TP count with a long pet
