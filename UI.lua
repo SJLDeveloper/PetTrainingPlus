@@ -623,6 +623,10 @@ function UI.RefreshDetail()
   d.name:SetText(ns.AbilityName(a))
   d.bestiary:SetShown(lookupOn() or false)
   if lookupOn() then d.bestiary.label:SetText("View in " .. ns.Lookup.Short()) end
+  -- with both loaded, a visible switch beside it (v1.9.17): names the other one
+  local both = ns.Lookup and #ns.Lookup.AvailableList() > 1
+  d.source:SetShown(both or false)
+  if both then d.source.label:SetText(ns.Lookup.Current() == "tamed" and "Use Bestiary" or "Use Tamed") end
   d.kind:SetText(a.kind == "general" and "Taught by pet trainers in the cities"
     or "Learned from beasts: tame one that knows it and fight alongside it")
   d.fams:SetText("|cffffd100Families:|r " .. familiesText(a))
@@ -1114,6 +1118,19 @@ local function buildSkills(parent)
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
   d.bestiary = textButton(body, "View in Bestiary", 112, 20)
   d.bestiary:SetPoint("TOPRIGHT", -10, -10)
+  -- switch between Forever Bestiary and Tamed (shown only when both are loaded)
+  d.source = textButton(body, "Use Tamed", 92, 20)
+  d.source:SetPoint("RIGHT", d.bestiary, "LEFT", -4, 0)
+  d.source:SetScript("OnClick", function()
+    ns.Lookup.Set()
+    ns.Print("Skills now open in " .. ns.Lookup.Name() .. ".")
+    UI.RefreshDetail()
+  end)
+  tooltipFor(d.source, function()
+    local other = ns.Lookup.Current() == "tamed" and "Forever Bestiary" or "Tamed"
+    GameTooltip:SetText("Use " .. other)
+    GameTooltip:AddLine("Right-clicks and the View button open skills in " .. other .. " instead. Remembered; /ptp source does the same.", 1, 1, 1, true)
+  end)
   d.bestiary:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   d.bestiary:SetScript("OnClick", function(_, button)
     if button == "RightButton" then
@@ -1122,6 +1139,7 @@ local function buildSkills(parent)
         ns.Lookup.Set()
         ns.Print("Skills now open in " .. ns.Lookup.Name() .. ".")
         GameTooltip:Hide()
+        UI.RefreshDetail()
       end
       return
     end

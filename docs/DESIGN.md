@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.16** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.17** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -566,8 +566,9 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
 - `opts.lookup`: "bestiary" or "tamed". `L.Current()` is the chosen one if it's loaded, else the first loaded
   (Forever Bestiary first). Every call site goes through `L.Show(a, r)`, `L.Available()`, `L.Name()`/`L.Short()` (tooltip
   hints, the "View in Bestiary/Tamed" button label) and `L.SendBack()` (a click on our window).
-- Switching: right-click the View button (only when both are loaded), or `/ptp source` (next loaded), `/ptp source
-  tamed`, `/ptp source bestiary`.
+- Switching: the **Use Tamed / Use Bestiary** button left of the View button (v1.9.17; shown only when both are
+  loaded), right-click the View button, or `/ptp source` (next loaded), `/ptp source tamed`, `/ptp source bestiary`.
+  The right-click alone (v1.9.16) was invisible: Shannon couldn't find the switch.
 
 ---
 
@@ -792,7 +793,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 382 checks at v1.9.16; all must pass before a push.
+- `lua5.1 tests/run.lua`. 386 checks at v1.9.17; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -868,6 +869,7 @@ and aims Train, one build per pet.
 | 1.9.14 | The window is in the HIGH layer with Beast Training open too, raised on show | Shannon: it should surface near the top of the UI layers. Blizzard's own window can't be raised (DESIGN §3), so only ours moves up |
 | 1.9.15 | Closing hides our window first and guards every step (`ns.Safe`), printing the first error of each | after a drag, closing Beast Training left our window open and half drawn (Shannon's in-game check: shown, visible, alpha 1, Blizzard's window closed). The cause isn't found; this closes it regardless and reports the failing step |
 | 1.9.16 | Tamed as a second place to open skills, with a switch (`opts.lookup`, View button right-click, `/ptp source`) | Shannon's request. Like Forever Bestiary, Tamed's functions are private, so its own buttons are clicked; its sidebar goes down to the rank, so the rank is passed through |
+| 1.9.17 | A visible "Use Tamed / Use Bestiary" button beside View | the right-click switch couldn't be found in game |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

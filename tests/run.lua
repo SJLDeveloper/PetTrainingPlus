@@ -306,9 +306,22 @@ do
   check(vb and vb.label._text == "View in Tamed", "View button names Tamed: " .. tostring(vb and vb.label._text))
   vb._scripts.OnClick(vb, "RightButton"); ns.UI.RefreshDetail()
   check(L.Current() == "bestiary" and vb.label._text == "View in Bestiary", "right-click on it: back to Forever Bestiary")
+  -- the visible switch beside it (v1.9.17)
+  local sw
+  for _, f in ipairs(M.allFrames) do
+    local lab = rawget(f, "label")
+    if type(lab) == "table" and (rawget(lab, "_text") or ""):find("^Use ") then sw = f end
+  end
+  check(sw and sw:IsShown() and sw.label._text == "Use Tamed", "switch button shows with both loaded: " .. tostring(sw and sw.label._text))
+  sw._scripts.OnClick(sw)
+  check(L.Current() == "tamed" and vb.label._text == "View in Tamed" and sw.label._text == "Use Bestiary", "switch button: now Tamed")
+  sw._scripts.OnClick(sw)
+  check(L.Current() == "bestiary", "and back")
   -- chosen one not loaded: the other one
   ns.db.opts.lookup = "tamed"; loadedNow.Tamed = false
   check(L.Current() == "bestiary", "Tamed chosen but not loaded: Forever Bestiary")
+  ns.UI.RefreshDetail()
+  check(not sw:IsShown(), "only one loaded: no switch button")
   SlashCmdList.PETTRAININGPLUS("source tamed")
   check(M.prints[#M.prints]:find("only loaded ones"), "/ptp source tamed when it isn't loaded: hint")
   ns.db.opts.lookup = nil
