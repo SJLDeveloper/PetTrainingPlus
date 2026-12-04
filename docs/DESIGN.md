@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.11** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.12** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -370,6 +370,10 @@ attaches to its right edge, and one border is drawn behind both windows:
     and saves the offset (`saveFreeOffset`). It still opens and closes with Beast Training, and the secure buttons
     follow it (v1.8.2 tracker). Pet Training+ never scales Blizzard's window.
   Before v1.9.11 the setting was `opts.replace` (true/false), still read when `opts.layout` is unset.
+  Switching (`UI.SwitchLayout`, the button and `/ptp` both) with Beast Training open closes and reopens our window
+  (`f:Hide(); f:Show()`, so OnShow lays it out again), not in combat (v1.9.12). Switching in place, Framed to Free left
+  it half drawn in-game (only the rank pills and the secure buttons showed) until the next open; the exact cause wasn't
+  found, and reopening fixed it.
 
 ### Session lifecycle
 1. `TRAINER_SHOW` → `decide()` after 0.05 s. If it's Beast Training, `T.BeginBeast()`; otherwise it's an NPC trainer
@@ -737,7 +741,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 351 checks at v1.9.11; all must pass before a push.
+- `lua5.1 tests/run.lua`. 354 checks at v1.9.12; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -808,6 +812,7 @@ and aims Train, one build per pet.
 | 1.9.9 | A rank's TP is only checked when it costs more than 0 | Shannon: Growl (free) was blocked on new pets with negative free TP; Blizzard only checks a cost above 0 |
 | 1.9.10 | Identify pets by Forever's `petNumber`, then the GUID only within a session, then the name (origin first); stop retiring records by GUID at tame | the GUID changes between sessions: the Spider got an empty record and "tamed before Pet Training+" (Shannon, Dec 3); `petNumber` confirmed stable across a relog |
 | 1.9.11 | Free layout: Pet Training+ anywhere at its own scale, kept at its spot relative to Blizzard's window; resize grip in the bottom-right corner | a user's request on CurseForge (scale it alone, keep its position relative to Blizzard's window); Shannon's request for a proportional resize handle. Matching BlizzMove's scaling and an on-screen scale control were left out (Shannon: just the Free layout) |
+| 1.9.12 | Switching layout while Beast Training is open closes and reopens Pet Training+ | Framed → Free in place left the window half drawn (Shannon, in-game); reopening fixed it, so the switch now does the same. Cause not pinned down |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

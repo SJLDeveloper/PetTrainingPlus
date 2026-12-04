@@ -796,13 +796,14 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
     if ns.T and ns.T.DebugReport then ns.T.DebugReport() end
   elseif msg == "dock" or msg == "replace" or msg == "free" then
     local l = ({ replace = "framed", dock = "side", free = "free" })[msg]
-    if ns.T and ns.T.SetLayout then ns.T.SetLayout(l) end
+    if ns.UI and ns.UI.SwitchLayout then
+      if not ns.UI.SwitchLayout(l) then return end
+    elseif ns.T and ns.T.SetLayout then ns.T.SetLayout(l) end
     ns.Print(({
       framed = "Beast Training: Blizzard's window and Pet Training+ framed together as one.",
       side = "Beast Training: Blizzard's window and Pet Training+ as two windows side by side.",
       free = "Beast Training: drag Pet Training+ anywhere; it keeps its own size (/ptp scale) and stays at that spot next to Blizzard's window.",
     })[l])
-    if ns.T and ns.T.ApplyMode then ns.T.ApplyMode() end
   elseif msg:match("^scale") then
     local v = tonumber(msg:match("^scale%s+([%d%.]+)"))
     if v and v >= 0.6 and v <= 2 then

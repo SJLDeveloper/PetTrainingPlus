@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.12 (2026-12-03)
+
+- Switching layout with Beast Training open no longer leaves the window half drawn: it now redraws the window
+  straight away.
+
 ## 1.9.11 (2026-12-03)
 
 - **Free layout.** A third layout with Beast Training (the **Layout** button next to the tabs, or `/ptp free`): drag

@@ -1525,9 +1525,7 @@ function UI.Init()
     if ns.InCombat() then return end
     local cur, nextL = T.Layout(), "framed"
     for i, l in ipairs(T.LAYOUTS) do if l == cur then nextL = T.LAYOUTS[i % #T.LAYOUTS + 1] end end
-    T.SetLayout(nextL)
-    T.ApplyMode()
-    UI.Refresh()
+    UI.SwitchLayout(nextL)
   end)
   tooltipFor(f.blizz, function()
     GameTooltip:SetText("Layout with Beast Training")
@@ -1676,6 +1674,24 @@ function UI.AttachToTrainer(trainer, framed)
     f:SetPoint("TOPLEFT", trainer, "TOPRIGHT", framed and 12 or 6, 0)
   end
   f:SetFrameStrata("MEDIUM")
+end
+
+-- Switch layout (v1.9.12). With Beast Training open the window is closed and reopened, as if you had reopened it:
+-- switching in place (Framed to Free) left it half drawn, with only the rank pills showing, until the next open.
+function UI.SwitchLayout(l)
+  if ns.InCombat() then
+    ns.Print("The layout can't change in combat.")
+    return false
+  end
+  T.SetLayout(l)
+  if f and f:IsShown() and T.beast then
+    f:Hide()
+    f:Show() -- OnShow: layout, position, framing, secure buttons, refresh
+  else
+    T.ApplyMode()
+    if f then UI.Refresh() end
+  end
+  return true
 end
 
 -- You clicked a rank in Blizzard's list: show it here and get Train ready.

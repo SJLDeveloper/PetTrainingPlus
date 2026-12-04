@@ -409,6 +409,24 @@ LB._scripts.OnClick(LB)
 check(not ns.T.wrapped and plainLook() and ns.UI.attached and LB.label:GetText() == "Layout: Side by side", "Side by side: two windows, no border")
 LB._scripts.OnClick(LB)
 check(not ns.T.wrapped and plainLook() and ns.UI.attached and ns.T.Layout() == "free" and LB.label:GetText() == "Layout: Free", "Free: no border, still linked to Beast Training")
+-- switching layout while open reopens the window, as Beast Training's opening does (v1.9.12: Framed → Free in place
+-- left it half drawn until the next open)
+do
+  local win0, shows, hides = ns.UI.frame, 0, 0
+  local os0, oh0 = win0._scripts.OnShow, win0._scripts.OnHide
+  win0._scripts.OnShow = function(...) shows = shows + 1; return os0(...) end
+  win0._scripts.OnHide = function(...) hides = hides + 1; return oh0(...) end
+  LB._scripts.OnClick(LB) -- Free → Framed
+  check(ns.T.Layout() == "framed" and ns.T.wrapped and win0:IsShown() and ns.UI.attached, "Free → Framed: framed, still open")
+  LB._scripts.OnClick(LB); LB._scripts.OnClick(LB) -- → Side by side → Free
+  check(hides == 3 and shows == 3 and win0:IsShown() and ns.UI.attached and not ns.T.wrapped and ns.T.Layout() == "free",
+    ("each switch closes and reopens the window (%d/%d), ending open in Free"):format(hides, shows))
+  M.combat = true
+  LB._scripts.OnClick(LB)
+  check(ns.T.Layout() == "free" and hides == 3, "no layout switch in combat")
+  M.combat = false
+  win0._scripts.OnShow, win0._scripts.OnHide = os0, oh0
+end
 -- Free: drag it somewhere; it stays there relative to Blizzard's window, at its own scale
 local win = ns.UI.frame
 local savedUW, savedScale = rawget(UIParent, "_w"), ns.db.opts.scale
