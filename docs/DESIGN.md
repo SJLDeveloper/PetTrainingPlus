@@ -538,7 +538,7 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
   - finds the visible button under `FBPetHunterFrame` whose text is the ability name (English or the client's language),
     up to 4 tries 0.1 s apart;
   - calls `:Click()`. That is exactly a user's click, and needs no change to Forever Bestiary.
-- Triggers: right-click on a list row, a rank box, a rank-table row or a log entry, and the "View in Bestiary" button.
+- Triggers: right-click on a list row, a rank box, a rank-table row or a log entry, and the Find button (v1.9.18; "View in Bestiary" before).
 - `B.BringToFront()` raises `FBPetHunterFrame` to the strata of our topmost frame (the action button if shown) at level
   +20. `B.SendBack()` restores it, on a click on our window or on the Bestiary's OnHide, which is hooked once.
 - Risk: if Forever Bestiary changes its card layout, nothing is found. The Abilities tab then stays open and a note is
@@ -766,7 +766,7 @@ and aims Train, one build per pet.
 - **Skill list:** two sections, "Learned from beasts" (tame) and "Taught by pet trainers" (general). Skills the family
   can't learn sort last. Each row has the icon, the name and one rank box per rank. Search box (the "All ranks / Known only" filter was removed in v1.9.4: the rank colours and the build planner show what you know; `opts.filter` is reset to "all").
 - **Detail panel:** families, whether the pet can use the skill, and a ranks table (rank, level, TP, whether you know it, the
-  pet's state, and where you learned it). The rank text is blue when it's obtainable. "View in Bestiary" button.
+  pet's state, and where you learned it). The rank text is blue when it's obtainable. Find button and source gear (v1.9.18).
 - **Log tab:** learn and tame entries (tames hidden when `opts.showTames` is off), newest first, with the source creature and place. Right-click opens the Bestiary.
 - Position: `db.pos` on its own. `/ptp resetpos` clears it. While attached it hangs on Blizzard's window, and dragging
   moves that window.
