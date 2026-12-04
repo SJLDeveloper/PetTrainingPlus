@@ -12,6 +12,10 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.17 (2026-12-03)
+
+- A **Use Tamed / Use Bestiary** button beside **View in** switches between them, when both are installed.
+
 ## 1.9.16 (2026-12-03)
 
 - **Tamed support.** Skills can now open in Tamed instead of Forever Bestiary, at the exact rank you right-clicked.

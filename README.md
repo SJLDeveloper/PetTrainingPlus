@@ -27,7 +27,7 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
   is ready. Training something that isn't in the plan asks first. Each pet keeps its own plan.
 - **Forever Bestiary and Tamed links.** Right-click any skill (its line, a rank box, a rank row or a log entry), or use
   the **View in** button, to open it in Forever Bestiary (Pet Hunter), on its Abilities tab, or in Tamed, at that
-  exact rank with the beasts that teach it. Needs one of them loaded. With both, right-click the **View in** button or
+  exact rank with the beasts that teach it. Needs one of them loaded. With both, the **Use Tamed / Use Bestiary** button beside it or
   use `/ptp source` (`/ptp source tamed`, `/ptp source bestiary`) to choose. Tamed lists only abilities learned from
   beasts, not those taught by pet trainers.
 
