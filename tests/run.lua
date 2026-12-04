@@ -66,7 +66,7 @@ check(ns.T.beast, "Beast Training detected")
 check(wrappedLook(), "framed: Blizzard's window untouched, one border around both")
 local fp = { ns.UI.frame:GetPoint() }
 check(fp[1] == "TOPLEFT" and fp[2] == ClassTrainerFrame and fp[3] == "TOPRIGHT", "our window attached to the right of Blizzard's")
-check(ns.UI.attached and ns.UI.frame:GetFrameStrata() == "MEDIUM", "our window attached, MEDIUM like Blizzard's")
+check(ns.UI.attached and ns.UI.frame:GetFrameStrata() == "HIGH", "our window attached, HIGH layer (over bags and other windows)")
 check(ns.char.scanned[5], "full read with all filters on (boar)")
 check(M.filters.available and not M.filters.used and not M.filters.unavailable, "then the list shows what can be trained now")
 check(ns.IsKnown(ns.byKey.Bite.rankBy[4]), "Bite 4 known (unavailable row)")

@@ -1600,6 +1600,7 @@ function UI.Init()
   f.footerText:SetTextColor(.85, .8, .7)
 
   f:SetScript("OnShow", function()
+    if f.Raise then f:Raise() end -- to the front of its layer
     UI.ApplyLayout()
     if T.beast then T.ApplyMode() elseif not UI.attached then restorePosition() end
     ns.RefreshPetSoon(0.05)
@@ -1709,7 +1710,10 @@ function UI.AttachToTrainer(trainer, framed)
     -- beside Blizzard's window, tops level (framed: a little gap for the shared border)
     f:SetPoint("TOPLEFT", trainer, "TOPRIGHT", framed and 12 or 6, 0)
   end
-  f:SetFrameStrata("MEDIUM")
+  -- HIGH, as on its own (v1.9.14; MEDIUM like Blizzard's before): over bags and other addons' windows. It is toplevel,
+  -- so it comes to the front of that layer when shown or clicked.
+  f:SetFrameStrata("HIGH")
+  if f.Raise then f:Raise() end
 end
 
 -- Switch layout (v1.9.12). With Beast Training open the window is closed and reopened, as if you had reopened it:

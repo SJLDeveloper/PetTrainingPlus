@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.14 (2026-12-03)
+
+- With Beast Training open, Pet Training+ now sits in a higher UI layer, above bags and most other addons' windows,
+  and comes to the front when it opens.
+
 ## 1.9.13 (2026-12-03)
 
 - **Remembers where you put it.** In Framed and Side by side, where you drag the windows is kept the next time you

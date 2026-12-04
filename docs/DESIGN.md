@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.13** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.14** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -351,7 +351,9 @@ Rank tooltip (`UI.RankTooltip`):
 Blizzard's window is left **exactly as Blizzard draws it**: no alpha, strata, size or scroll changes. Pet Training+
 attaches to its right edge, and one border is drawn behind both windows:
 - `UI.AttachToTrainer(tf, framed)` puts our window's TOPLEFT on Blizzard's TOPRIGHT, +12 px when framed and +6 px
-  otherwise, in MEDIUM strata.
+  otherwise, in HIGH strata (MEDIUM, like Blizzard's window, until v1.9.14; HIGH puts it over bags and other addons'
+  windows, as on its own). It is toplevel and raised to the front of its layer on show. Blizzard's window stays MEDIUM
+  (never touched); the backing border is LOW, behind both, and the secure buttons DIALOG, above.
 - `UI.SetFramed(on)` draws the backing frame `PetTrainingPlusFrameBack`, in LOW strata. It runs from Blizzard's top-left
   to our bottom-right, or down to Blizzard's bottom if that window is taller. It takes mouse clicks, so clicks between the
   two windows don't fall through to the world.
@@ -470,7 +472,7 @@ Pet Training+ **lives and dies with Beast Training** while attached:
 - `setEscClose(false)` takes our frame out of `UISpecialFrames` while attached, so ESC closes Blizzard's window and
   `TRAINER_CLOSED` closes ours.
 - `UI.Hide()` refuses while attached; `UI.Hide(true)` forces it. `UI.OnTrainerClosed` always hides our window, puts it
-  back in `UISpecialFrames`, restores its own position and full-width scale, and resets strata to HIGH.
+  back in `UISpecialFrames`, restores its own position and full-width scale, and keeps strata HIGH.
 - On its own (`/ptp`, or the addon compartment), our window is an ordinary ESC-closable frame.
 
 ---
@@ -828,6 +830,7 @@ and aims Train, one build per pet.
 | 1.9.11 | Free layout: Pet Training+ anywhere at its own scale, kept at its spot relative to Blizzard's window; resize grip in the bottom-right corner | a user's request on CurseForge (scale it alone, keep its position relative to Blizzard's window); Shannon's request for a proportional resize handle. Matching BlizzMove's scaling and an on-screen scale control were left out (Shannon: just the Free layout) |
 | 1.9.12 | Switching layout while Beast Training is open closes and reopens Pet Training+ | Framed → Free in place left the window half drawn (Shannon, in-game); reopening fixed it, so the switch now does the same. Cause not pinned down |
 | 1.9.13 | Remember where Blizzard's window was dragged; Reset layout button | Shannon: it should remember its last position, with a reset. Free and standalone already remembered theirs; Framed and Side by side moved Blizzard's window, which Blizzard puts back at its usual spot on every open, so its spot is saved and restored (position only). Reset resets layout, size and spots together |
+| 1.9.14 | The window is in the HIGH layer with Beast Training open too, raised on show | Shannon: it should surface near the top of the UI layers. Blizzard's own window can't be raised (DESIGN §3), so only ours moves up |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
