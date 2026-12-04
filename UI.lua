@@ -622,11 +622,8 @@ function UI.RefreshDetail()
   d.icon:SetTexture(ns.AbilityIcon(a))
   d.name:SetText(ns.AbilityName(a))
   d.bestiary:SetShown(lookupOn() or false)
-  if lookupOn() then d.bestiary.label:SetText("View in " .. ns.Lookup.Short()) end
-  -- with both loaded, a visible switch beside it (v1.9.17): names the other one
-  local both = ns.Lookup and #ns.Lookup.AvailableList() > 1
-  d.source:SetShown(both or false)
-  if both then d.source.label:SetText(ns.Lookup.Current() == "tamed" and "Use Bestiary" or "Use Tamed") end
+  d.gear:SetShown(lookupOn() or false)
+  if d.srcMenu:IsShown() then d.srcMenu:Update() end
   d.kind:SetText(a.kind == "general" and "Taught by pet trainers in the cities"
     or "Learned from beasts: tame one that knows it and fight alongside it")
   d.fams:SetText("|cffffd100Families:|r " .. familiesText(a))
@@ -1116,46 +1113,85 @@ local function buildSkills(parent)
   d.icon:SetTexCoord(.07, .93, .07, .93)
   d.name = fs(body, "GameFontNormalLarge")
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
-  d.bestiary = textButton(body, "View in Bestiary", 112, 20)
-  d.bestiary:SetPoint("TOPRIGHT", -10, -10)
-  -- switch between Forever Bestiary and Tamed (shown only when both are loaded)
-  d.source = textButton(body, "Use Tamed", 92, 20)
-  d.source:SetPoint("RIGHT", d.bestiary, "LEFT", -4, 0)
-  d.source:SetScript("OnClick", function()
-    ns.Lookup.Set()
-    ns.Print("Skills now open in " .. ns.Lookup.Name() .. ".")
-    UI.RefreshDetail()
-  end)
-  tooltipFor(d.source, function()
-    local other = ns.Lookup.Current() == "tamed" and "Forever Bestiary" or "Tamed"
-    GameTooltip:SetText("Use " .. other)
-    GameTooltip:AddLine("Right-clicks and the View button open skills in " .. other .. " instead. Remembered; /ptp source does the same.", 1, 1, 1, true)
-  end)
-  d.bestiary:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  d.bestiary:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
-      -- switch between Forever Bestiary and Tamed, when both are loaded
-      if #ns.Lookup.AvailableList() > 1 then
-        ns.Lookup.Set()
-        ns.Print("Skills now open in " .. ns.Lookup.Name() .. ".")
-        GameTooltip:Hide()
-        UI.RefreshDetail()
-      end
-      return
-    end
+  -- Find (v1.9.18): opens this skill in Forever Bestiary or Tamed (ns.Lookup); the gear beside it picks which
+  d.gear = CreateFrame("Button", nil, body)
+  d.gear:SetSize(20, 20)
+  d.gear:SetPoint("TOPRIGHT", -10, -10)
+  d.gear.icon = d.gear:CreateTexture(nil, "ARTWORK")
+  d.gear.icon:SetAllPoints()
+  d.gear.icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+  local ghl = d.gear:CreateTexture(nil, "HIGHLIGHT")
+  ghl:SetAllPoints()
+  ghl:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+  ghl:SetBlendMode("ADD")
+  d.bestiary = textButton(body, "Find", 56, 20)
+  d.bestiary:SetPoint("RIGHT", d.gear, "LEFT", -4, 0)
+  d.bestiary:SetScript("OnClick", function()
     if state.ability then ns.Lookup.Show(state.ability, state.rank) end
   end)
   tooltipFor(d.bestiary, function()
-    GameTooltip:SetText(ns.Lookup.Name() or "Forever Bestiary")
+    GameTooltip:SetText("Find in " .. (ns.Lookup.Name() or "Forever Bestiary"))
     if ns.Lookup.Current() == "tamed" then
       GameTooltip:AddLine("Opens this rank in Tamed: the beasts that teach it, and where they are.", 1, 1, 1, true)
     else
       GameTooltip:AddLine("Opens this ability in Forever Bestiary's Abilities tab: every rank and the beasts that teach it.", 1, 1, 1, true)
     end
-    if #ns.Lookup.AvailableList() > 1 then
-      GameTooltip:AddLine("Right-click: use " .. (ns.Lookup.Current() == "tamed" and "Forever Bestiary" or "Tamed") .. " instead (/ptp source).", .45, .75, 1, true)
-    end
+    GameTooltip:AddLine("The gear picks where (right-clicks on skills go there too).", .45, .75, 1, true)
   end)
+
+  -- the gear's menu: one radio per source; the ones not loaded are greyed out
+  local menu = CreateFrame("Frame", nil, body, "BackdropTemplate")
+  backdrop(menu, { .06, .05, .04, .97 }, { .85, .68, .32, 1 })
+  menu:SetPoint("TOPRIGHT", d.gear, "BOTTOMRIGHT", 0, -4)
+  menu:SetFrameLevel(body:GetFrameLevel() + 50)
+  menu:EnableMouse(true)
+  menu:Hide()
+  d.srcMenu = menu
+  menu.title = fs(menu, "GameFontNormalSmall")
+  menu.title:SetPoint("TOPLEFT", 10, -8)
+  menu.title:SetText("Find in")
+  menu.opts = {}
+  for i, k in ipairs(ns.Lookup.ORDER) do
+    local o = CreateFrame("Button", nil, menu)
+    o:SetSize(168, 20)
+    o:SetPoint("TOPLEFT", 6, -22 - (i - 1) * 22)
+    o.radio = o:CreateTexture(nil, "ARTWORK")
+    o.radio:SetSize(16, 16)
+    o.radio:SetPoint("LEFT", 2, 0)
+    o.radio:SetTexture("Interface\\Buttons\\UI-RadioButton")
+    o.label = fs(o, "GameFontHighlightSmall")
+    o.label:SetPoint("LEFT", o.radio, "RIGHT", 6, 0)
+    local hl = tex(o, "HIGHLIGHT", 1, .82, 0, .10)
+    hl:SetAllPoints()
+    o.key = k
+    o:SetScript("OnClick", function(self)
+      if not ns.Lookup.SOURCES[self.key].mod.Available() then return end
+      ns.Lookup.Set(self.key)
+      menu:Hide()
+      UI.RefreshDetail()
+    end)
+    menu.opts[i] = o
+  end
+  menu:SetSize(180, 30 + #menu.opts * 22)
+  function menu:Update()
+    local cur = ns.Lookup.Current()
+    for _, o in ipairs(self.opts) do
+      local src = ns.Lookup.SOURCES[o.key]
+      local on = src.mod.Available()
+      o.radio:SetTexCoord(o.key == cur and .25 or 0, o.key == cur and .5 or .25, 0, 1)
+      o.radio:SetDesaturated(not on)
+      o.label:SetText(on and src.name or (src.name .. " (not loaded)"))
+      if on then o.label:SetTextColor(1, 1, 1) else o.label:SetTextColor(.5, .5, .5) end
+    end
+  end
+  d.gear:SetScript("OnClick", function()
+    if menu:IsShown() then menu:Hide() else menu:Update(); menu:Show() end
+  end)
+  tooltipFor(d.gear, function()
+    GameTooltip:SetText("Where Find opens skills")
+    GameTooltip:AddLine("Now: " .. (ns.Lookup.Name() or "none loaded"), 1, 1, 1)
+  end)
+  body:HookScript("OnHide", function() menu:Hide() end)
   d.kind = fs(body, "GameFontDisableSmall")
   d.kind:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -4)
   d.fams = fs(body, "GameFontHighlightSmall")

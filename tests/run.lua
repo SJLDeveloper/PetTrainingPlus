@@ -296,32 +296,34 @@ do
   check(tw:GetFrameLevel() > 5, "Tamed raised above our window")
   ns.UI.frame._scripts.OnMouseDown(ns.UI.frame)
   check(tw:GetFrameStrata() == "HIGH" and tw:GetFrameLevel() == 5, "click on our window: Tamed back to its own layer")
-  -- the View button: label, and right-click switches
-  local vb
-  for _, f in ipairs(M.allFrames) do
-    local lab = rawget(f, "label")
-    if type(lab) == "table" and (rawget(lab, "_text") or ""):find("^View in") then vb = f end
-  end
+  -- Find and the gear's menu (v1.9.18)
+  local d = ns.UI.frame.skills.detail
   ns.UI.state.ability = ns.byKey.Bite; ns.UI.RefreshDetail()
-  check(vb and vb.label._text == "View in Tamed", "View button names Tamed: " .. tostring(vb and vb.label._text))
-  vb._scripts.OnClick(vb, "RightButton"); ns.UI.RefreshDetail()
-  check(L.Current() == "bestiary" and vb.label._text == "View in Bestiary", "right-click on it: back to Forever Bestiary")
-  -- the visible switch beside it (v1.9.17)
-  local sw
-  for _, f in ipairs(M.allFrames) do
-    local lab = rawget(f, "label")
-    if type(lab) == "table" and (rawget(lab, "_text") or ""):find("^Use ") then sw = f end
-  end
-  check(sw and sw:IsShown() and sw.label._text == "Use Tamed", "switch button shows with both loaded: " .. tostring(sw and sw.label._text))
-  sw._scripts.OnClick(sw)
-  check(L.Current() == "tamed" and vb.label._text == "View in Tamed" and sw.label._text == "Use Bestiary", "switch button: now Tamed")
-  sw._scripts.OnClick(sw)
-  check(L.Current() == "bestiary", "and back")
+  check(d.bestiary:IsShown() and d.bestiary.label._text == "Find" and d.gear:IsShown(), "Find button and gear shown")
+  tamedNav = nil
+  ns.UI.state.rank = ns.byKey.Bite.rankBy[3]
+  d.bestiary._scripts.OnClick(d.bestiary)
+  M.advance(1)
+  check(tamedNav == "Bite 3", "Find: Tamed at the selected rank (" .. tostring(tamedNav) .. ")")
+  check(not d.srcMenu:IsShown(), "gear menu starts closed")
+  d.gear._scripts.OnClick(d.gear)
+  check(d.srcMenu:IsShown() and #d.srcMenu.opts == 2, "gear opens the menu: two choices")
+  local ob, ot = d.srcMenu.opts[1], d.srcMenu.opts[2]
+  check(ob.key == "bestiary" and ot.key == "tamed" and ot.label._text == "Tamed", "menu lists Forever Bestiary and Tamed")
+  ob._scripts.OnClick(ob)
+  check(L.Current() == "bestiary" and not d.srcMenu:IsShown(), "pick Forever Bestiary: switched, menu closed")
+  d.gear._scripts.OnClick(d.gear); ot._scripts.OnClick(ot)
+  check(L.Current() == "tamed", "pick Tamed: switched")
+  d.gear._scripts.OnClick(d.gear); d.gear._scripts.OnClick(d.gear)
+  check(not d.srcMenu:IsShown(), "gear again closes it")
+  L.Set("bestiary")
   -- chosen one not loaded: the other one
   ns.db.opts.lookup = "tamed"; loadedNow.Tamed = false
   check(L.Current() == "bestiary", "Tamed chosen but not loaded: Forever Bestiary")
-  ns.UI.RefreshDetail()
-  check(not sw:IsShown(), "only one loaded: no switch button")
+  d.gear._scripts.OnClick(d.gear)
+  ot._scripts.OnClick(ot)
+  check(L.Current() == "bestiary" and d.srcMenu:IsShown() and ot.label._text:find("not loaded"), "Tamed not loaded: greyed in the menu, can't pick it")
+  d.srcMenu:Hide()
   SlashCmdList.PETTRAININGPLUS("source tamed")
   check(M.prints[#M.prints]:find("only loaded ones"), "/ptp source tamed when it isn't loaded: hint")
   ns.db.opts.lookup = nil

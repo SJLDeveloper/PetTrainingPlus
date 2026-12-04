@@ -26,9 +26,9 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
   Planned ranks get a ring everywhere, the next one to buy a brighter one, and after each Train the next planned rank
   is ready. Training something that isn't in the plan asks first. Each pet keeps its own plan.
 - **Forever Bestiary and Tamed links.** Right-click any skill (its line, a rank box, a rank row or a log entry), or use
-  the **View in** button, to open it in Forever Bestiary (Pet Hunter), on its Abilities tab, or in Tamed, at that
-  exact rank with the beasts that teach it. Needs one of them loaded. With both, the **Use Tamed / Use Bestiary** button beside it or
-  use `/ptp source` (`/ptp source tamed`, `/ptp source bestiary`) to choose. Tamed lists only abilities learned from
+  the **Find** button, to open it in Forever Bestiary (Pet Hunter), on its Abilities tab, or in Tamed, at that
+  exact rank with the beasts that teach it. Needs one of them loaded. The **gear** beside **Find** picks which one (a radio for each), as does
+  `/ptp source` (`/ptp source tamed`, `/ptp source bestiary`). Tamed lists only abilities learned from
   beasts, not those taught by pet trainers.
 
 - **Loyalty.** The pet bar shows your pet's loyalty level (Rebellious 1/6 … Best Friend 6/6) and a progress bar that

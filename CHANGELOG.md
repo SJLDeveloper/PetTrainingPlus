@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.18 (2026-12-03)
+
+- The skill details now have a **Find** button, and a **gear** beside it to choose between Forever Bestiary and Tamed.
+  They replace the "View in …" and "Use …" buttons.
+
 ## 1.9.17 (2026-12-03)
 
 - A **Use Tamed / Use Bestiary** button beside **View in** switches between them, when both are installed.
