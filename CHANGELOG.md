@@ -12,6 +12,11 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.19 (2026-12-03)
+
+- With neither Forever Bestiary nor Tamed installed, **Find** is hidden; the gear stays and lists the addons Pet
+  Training+ can integrate with.
+
 ## 1.9.18 (2026-12-03)
 
 - The skill details now have a **Find** button, and a **gear** beside it to choose between Forever Bestiary and Tamed.

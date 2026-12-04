@@ -324,6 +324,21 @@ do
   ot._scripts.OnClick(ot)
   check(L.Current() == "bestiary" and d.srcMenu:IsShown() and ot.label._text:find("not loaded"), "Tamed not loaded: greyed in the menu, can't pick it")
   d.srcMenu:Hide()
+  -- nothing loaded (v1.9.19): no Find; the gear lists what it can work with, all greyed
+  loadedNow.ForeverBestiaryPetHunter = false
+  ns.UI.RefreshDetail()
+  check(not d.bestiary:IsShown() and d.gear:IsShown(), "nothing loaded: Find gone, gear still there")
+  d.gear._scripts.OnClick(d.gear)
+  check(d.srcMenu.title._text == "Pet Training+ can integrate with:" and ob.label._text:find("not loaded") and ot.label._text:find("not loaded"),
+    "gear menu: 'can integrate with', both greyed")
+  ob._scripts.OnClick(ob)
+  check(L.Current() == nil and d.srcMenu:IsShown(), "can't pick one that isn't loaded")
+  d.srcMenu:Hide()
+  loadedNow.ForeverBestiaryPetHunter = true
+  ns.UI.RefreshDetail()
+  d.gear._scripts.OnClick(d.gear)
+  check(d.bestiary:IsShown() and d.srcMenu.title._text == "Find in", "loaded again: Find back, menu says 'Find in'")
+  d.srcMenu:Hide()
   SlashCmdList.PETTRAININGPLUS("source tamed")
   check(M.prints[#M.prints]:find("only loaded ones"), "/ptp source tamed when it isn't loaded: hint")
   ns.db.opts.lookup = nil

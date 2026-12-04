@@ -621,8 +621,8 @@ function UI.RefreshDetail()
   d.body:Show()
   d.icon:SetTexture(ns.AbilityIcon(a))
   d.name:SetText(ns.AbilityName(a))
-  d.bestiary:SetShown(lookupOn() or false)
-  d.gear:SetShown(lookupOn() or false)
+  d.bestiary:SetShown(lookupOn() or false) -- nothing to find in: no Find (v1.9.19)
+  d.gear:Show() -- always: with nothing loaded it lists what Pet Training+ can work with
   if d.srcMenu:IsShown() then d.srcMenu:Update() end
   d.kind:SetText(a.kind == "general" and "Taught by pet trainers in the cities"
     or "Learned from beasts: tame one that knows it and fight alongside it")
@@ -1153,7 +1153,7 @@ local function buildSkills(parent)
   menu.opts = {}
   for i, k in ipairs(ns.Lookup.ORDER) do
     local o = CreateFrame("Button", nil, menu)
-    o:SetSize(168, 20)
+    o:SetSize(188, 20)
     o:SetPoint("TOPLEFT", 6, -22 - (i - 1) * 22)
     o.radio = o:CreateTexture(nil, "ARTWORK")
     o.radio:SetSize(16, 16)
@@ -1172,9 +1172,10 @@ local function buildSkills(parent)
     end)
     menu.opts[i] = o
   end
-  menu:SetSize(180, 30 + #menu.opts * 22)
+  menu:SetSize(200, 30 + #menu.opts * 22)
   function menu:Update()
     local cur = ns.Lookup.Current()
+    self.title:SetText(cur and "Find in" or "Pet Training+ can integrate with:")
     for _, o in ipairs(self.opts) do
       local src = ns.Lookup.SOURCES[o.key]
       local on = src.mod.Available()
@@ -1188,8 +1189,13 @@ local function buildSkills(parent)
     if menu:IsShown() then menu:Hide() else menu:Update(); menu:Show() end
   end)
   tooltipFor(d.gear, function()
-    GameTooltip:SetText("Where Find opens skills")
-    GameTooltip:AddLine("Now: " .. (ns.Lookup.Name() or "none loaded"), 1, 1, 1)
+    if ns.Lookup.Current() then
+      GameTooltip:SetText("Where Find opens skills")
+      GameTooltip:AddLine("Now: " .. ns.Lookup.Name(), 1, 1, 1)
+    else
+      GameTooltip:SetText("Integrations")
+      GameTooltip:AddLine("Install Forever Bestiary (Pet Hunter) or Tamed to look skills up from here.", 1, 1, 1, true)
+    end
   end)
   body:HookScript("OnHide", function() menu:Hide() end)
   d.kind = fs(body, "GameFontDisableSmall")

@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.18** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.19** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -569,7 +569,9 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
 - In the detail pane (v1.9.18, Shannon's design): a **Find** button (`d.bestiary`) opens the selected skill at the
   selected rank; the **gear** right of it (`d.gear`, `Interface\Buttons\UI-OptionsButton`) opens a small menu
   (`d.srcMenu`) with one radio per source (`UI-RadioButton`, checked texcoords .25–.5); sources not loaded are greyed
-  "(not loaded)" and can't be picked. Picking closes the menu. Both show when at least one source is loaded.
+  "(not loaded)" and can't be picked. Picking closes the menu. Find shows only when a source is loaded; the gear always
+  shows (v1.9.19): with none loaded its menu is headed "Pet Training+ can integrate with:" (otherwise "Find in"), all
+  greyed, and its tooltip says to install one.
   `/ptp source` (next loaded), `/ptp source tamed`, `/ptp source bestiary` do the same.
 - History: v1.9.16 switched by right-clicking "View in Bestiary/Tamed" (invisible: Shannon couldn't find it); v1.9.17
   added a "Use Tamed / Use Bestiary" button; v1.9.18 replaced both with Find + gear.
@@ -797,7 +799,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 389 checks at v1.9.18; all must pass before a push.
+- `lua5.1 tests/run.lua`. 393 checks at v1.9.19; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -875,6 +877,7 @@ and aims Train, one build per pet.
 | 1.9.16 | Tamed as a second place to open skills, with a switch (`opts.lookup`, View button right-click, `/ptp source`) | Shannon's request. Like Forever Bestiary, Tamed's functions are private, so its own buttons are clicked; its sidebar goes down to the rank, so the rank is passed through |
 | 1.9.17 | A visible "Use Tamed / Use Bestiary" button beside View | the right-click switch couldn't be found in game |
 | 1.9.18 | Find button and a gear with a radio menu replace "View in …" and "Use …" | Shannon's redesign: one plain action, the choice tucked behind the gear |
+| 1.9.19 | No Find with nothing to find in; the gear stays and lists what Pet Training+ can integrate with | Shannon: advertise the integrations, hide an action that can't work |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
