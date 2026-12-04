@@ -1,17 +1,5 @@
 # Changelog
 
-## 1.9.0 (2026-12-03)
-
-- **Build planner.** A side panel ("Build plan >" on the title bar) for planning your pet's skills: every skill its
-  family can learn, with a training-point budget for a target pet level and loyalty (the full-grown pet by default).
-  Click a rank to plan it; it's selected in the main window with Train aimed at it. Planned ranks are ringed everywhere,
-  the next one to buy brighter, and after each Train the next planned rank is ready. One plan per pet, saved.
-- Beast Training now opens on your plan's next rank instead of Blizzard's first row.
-
-## 1.9.1 (2026-12-03)
-
-- **Fixed:** the "Build plan" button couldn't be clicked.
-
 ## 1.9.20 (2026-12-03)
 
 - With Tamed chosen, skills taught by pet trainers (which Tamed doesn't list) no longer offer **Find** or a right-click.
@@ -109,6 +97,18 @@
 
 - The build plan starts from what your pet already has: the TP it has spent counts against the budget, and a
   planned upgrade costs only the difference from the rank it has.
+
+## 1.9.1 (2026-12-03)
+
+- **Fixed:** the "Build plan" button couldn't be clicked.
+
+## 1.9.0 (2026-12-03)
+
+- **Build planner.** A side panel ("Build plan >" on the title bar) for planning your pet's skills: every skill its
+  family can learn, with a training-point budget for a target pet level and loyalty (the full-grown pet by default).
+  Click a rank to plan it; it's selected in the main window with Train aimed at it. Planned ranks are ringed everywhere,
+  the next one to buy brighter, and after each Train the next planned rank is ready. One plan per pet, saved.
+- Beast Training now opens on your plan's next rank instead of Blizzard's first row.
 
 ## 1.8.2 (2026-12-03)
 

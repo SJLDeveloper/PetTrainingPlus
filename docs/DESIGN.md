@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.20** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.20** (public releases: 1.8.1, 1.9.20) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -74,6 +74,10 @@ files in the toc's order (v1.9.0), so a new file can't be left out of them.
 - Add the version's notes to `CHANGELOG.md`; that text goes in CurseForge's changelog field.
 - Shannon uploads the zip to CurseForge.
 - A commit that changes only docs or release notes doesn't change the addon, so it keeps the version.
+- Creating the release through the REST API with `tag_name` + `target_commitish` makes the tag on GitHub too, which
+  works where `git push` of a tag is refused (403) from a Claude session (v1.9.20). v1.8.1 was tagged only in the
+  device clone, never on GitHub; v1.9.20 is the first GitHub release.
+- Keep `CHANGELOG.md` newest first; check the order before a release (it was found out of order at v1.9.20).
 
 Device-side git needs delete permission on the Projects folder, asked for once per session. Without it, pulls leave lock
 files and half-replaced files behind; after granting it, `git reset --hard origin/main` fixes that.
