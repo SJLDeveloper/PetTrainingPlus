@@ -341,6 +341,36 @@ check(ns.db.pos == normalPos, "normal position untouched")
 tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(1)
 local pt = { win:GetPoint() }
 check(pt[2] == ClassTrainerFrame and pt[3] == "TOPRIGHT", "next Beast Training: beside Blizzard's window again")
+-- v1.9.13: Blizzard's window opens where you last dragged it; Reset layout puts everything back
+do
+  local function tfAt(x, y) local q = { tf:GetPoint() }; return q[1] == "TOPLEFT" and q[2] == UIParent and q[4] == x and q[5] == y end
+  tf.StopMovingOrSizing = function(self) self:ClearAllPoints(); self:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 400, -120) end
+  win._scripts.OnDragStart(win); win._scripts.OnDragStop(win)
+  tf.StopMovingOrSizing = nil
+  local bp = ns.db.blizzPos
+  check(bp and bp.point == "TOPLEFT" and bp.x == 400 and bp.y == -120, "dragged: Blizzard's window position saved")
+  ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+  tf:ClearAllPoints(); tf:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116) -- Blizzard opens it at its usual spot
+  tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(1)
+  check(tfAt(400, -120) and ns.UI.blizzHome and ns.UI.blizzHome.x == 16, "reopened: Blizzard's window back where you left it")
+  local p2 = { win:GetPoint() }
+  check(p2[2] == ClassTrainerFrame and p2[3] == "TOPRIGHT", "and ours beside it")
+  -- Reset layout
+  ns.T.SetLayout("free"); ns.T.ApplyMode()
+  ns.db.opts.scale, ns.db.opts.freeOffset, ns.db.pos = 0.9, { x = 50, y = -10 }, { point = "CENTER", rel = "CENTER", x = 99, y = 9 }
+  check(win.resetBtn and rawget(win.resetBtn, "_parent") == win.titleBar, "Reset layout button in the title bar")
+  win.resetBtn._scripts.OnClick(win.resetBtn)
+  check(tfAt(16, -116) and ns.db.blizzPos == nil and ns.db.pos == nil and ns.db.opts.freeOffset == nil
+    and ns.db.opts.scale == nil and ns.T.Layout() == "framed" and ns.T.wrapped and win:IsShown() and ns.UI.attached,
+    "Reset layout: Framed, default size, Blizzard's window at its usual spot, saved spots cleared")
+  M.combat = true
+  ns.db.opts.scale = 0.9
+  win.resetBtn._scripts.OnClick(win.resetBtn)
+  check(ns.db.opts.scale == 0.9, "no reset in combat")
+  M.combat = false
+  ns.db.opts.scale = nil
+  tf:ClearAllPoints()
+end
 M.combat = true
 local movedInCombat = false
 win.StartMoving = function() movedInCombat = true end

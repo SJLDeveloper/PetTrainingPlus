@@ -1216,6 +1216,7 @@ end
 local function stopMove()
   if movingTrainer then
     movingTrainer:StopMovingOrSizing()
+    UI.SaveBlizzPos(movingTrainer)
     movingTrainer = nil
     if T.wrapped then UI.SetFramed(true) end
   else
@@ -1229,9 +1230,30 @@ local function stopMove()
   end
 end
 
+-- Blizzard's window (v1.9.13): Framed and Side by side drag it, and Blizzard opens it at its usual spot every time, so
+-- where you left it is saved (db.blizzPos) and put back when it opens. Its usual spot (UI.blizzHome) is noted as it
+-- opens, for Reset layout. Only its position; never its alpha, strata, size, scroll or selection (DESIGN §3).
+local function pointOf(fr)
+  local p, _, rp, x, y = fr:GetPoint(1)
+  p, rp, x, y = ns.clean(p), ns.clean(rp), ns.clean(x), ns.clean(y)
+  if type(p) == "string" and type(x) == "number" and type(y) == "number" then
+    return { point = p, rel = rp or p, x = x, y = y }
+  end
+end
+local function putAt(tf, p)
+  if not (tf and p) or ns.InCombat() then return end
+  tf:ClearAllPoints()
+  tf:SetPoint(p.point, UIParent, p.rel, p.x, p.y)
+end
+function UI.SaveBlizzPos(tf)
+  local p = tf and pointOf(tf)
+  if p then ns.db.blizzPos = p end
+end
+
 function UI.ResetPosition()
   if not ns.db then return end
-  ns.db.pos, ns.db.trainerPos, ns.db.opts.freeOffset = nil, nil, nil
+  ns.db.pos, ns.db.trainerPos, ns.db.blizzPos, ns.db.opts.freeOffset = nil, nil, nil, nil
+  if UI.attached and UI.blizzHome then putAt(_G.ClassTrainerFrame, UI.blizzHome) end
   if not f then return end
   if T.beast then T.ApplyMode() else
     f:ClearAllPoints()
@@ -1561,6 +1583,15 @@ function UI.Init()
   buildLog(f)
   if UI.BuildTray then UI.BuildTray(f) end -- the build plan tray (PlanUI.lua)
   UI.BuildGrip()
+  -- Reset layout, in the title bar left of the Build plan button (a child of the title bar, like that one, for clicks)
+  f.resetBtn = textButton(f.titleBar or f, "Reset layout", 100, 20)
+  if f.planBtn then f.resetBtn:SetPoint("RIGHT", f.planBtn, "LEFT", -6, 0)
+  else f.resetBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -148, -9) end
+  f.resetBtn:SetScript("OnClick", function() UI.ResetLayout() end)
+  tooltipFor(f.resetBtn, function()
+    GameTooltip:SetText("Reset layout")
+    GameTooltip:AddLine("Back to Framed, at the default size, with both windows at their usual spots.", 1, 1, 1, true)
+  end)
   UI.ApplyLayout()
 
   f.footerText = fs(f, "GameFontHighlightSmall")
@@ -1662,7 +1693,12 @@ end
 -- ------------------------------------------------------------------ Beast Training
 function UI.AttachToTrainer(trainer, framed)
   if not f or not trainer then return end
-  if not UI.attached then UI.wasShown = f:IsShown() end
+  if not UI.attached then
+    UI.wasShown = f:IsShown()
+    -- Blizzard just opened its window at its usual spot: note it, then put it where you left it
+    UI.blizzHome = pointOf(trainer)
+    if ns.db.blizzPos then putAt(trainer, ns.db.blizzPos) end
+  end
   UI.attached = true
   setEscClose(false)
   UI.ApplyLayout()
@@ -1691,6 +1727,19 @@ function UI.SwitchLayout(l)
     T.ApplyMode()
     if f then UI.Refresh() end
   end
+  return true
+end
+
+-- Reset layout (v1.9.13): Framed, default size, and every window back at its usual spot.
+function UI.ResetLayout()
+  if ns.InCombat() then
+    ns.Print("The layout can't change in combat.")
+    return false
+  end
+  ns.db.opts.scale = nil
+  UI.ResetPosition()
+  UI.SwitchLayout("framed")
+  if f and not UI.attached then UI.ApplyLayout() end
   return true
 end
 

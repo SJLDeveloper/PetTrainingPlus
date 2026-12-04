@@ -12,6 +12,13 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.13 (2026-12-03)
+
+- **Remembers where you put it.** In Framed and Side by side, where you drag the windows is kept the next time you
+  open Beast Training (Free and the window on its own already remembered theirs).
+- **Reset layout** button in the title bar (or `/ptp resetlayout`): back to Framed, the default size and the usual
+  spots.
+
 ## 1.9.12 (2026-12-03)
 
 - Switching layout with Beast Training open no longer leaves the window half drawn: it now redraws the window

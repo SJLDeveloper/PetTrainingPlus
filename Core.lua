@@ -816,6 +816,10 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
   elseif msg == "resetpos" then
     if ns.UI and ns.UI.ResetPosition then ns.UI.ResetPosition() end
     ns.Print("Window position reset.")
+  elseif msg == "resetlayout" then
+    if ns.UI and ns.UI.ResetLayout and ns.UI.ResetLayout() then
+      ns.Print("Layout reset: Framed, default size, usual spots.")
+    end
   elseif msg == "reset" then
     PetTrainingPlusCharDB = nil
     initDB()
@@ -825,7 +829,7 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
   elseif msg == "help" or msg == "?" then
     ns.Print("/ptp — open/close · /ptp log — learn log · /ptp origin — set your pet's origin to your target")
     ns.Print("/ptp replace | dock | free — layout with Beast Training · /ptp scale 1.3 (or drag the corner grip) — window size")
-    ns.Print("Drag the window anywhere (in Beast Training, dragging moves both windows) · /ptp resetpos — put it back")
+    ns.Print("Drag the window anywhere (Framed, Side by side: dragging moves both windows) · /ptp resetpos — put it back · /ptp resetlayout — or the Reset layout button")
     ns.Print("/ptp loyalty — loyalty level, rate and progress · /ptp loyalty export — copy the recorded loyalty data")
     ns.Print("/ptp reset — clear this character")
   else

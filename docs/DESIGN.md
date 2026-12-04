@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.12** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.13** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -212,7 +212,8 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 | `locNames` | `[lowercase local name] = key` | localized skill names → English key |
 | `creatures` | `[npcID] = { name, teaches = {key=rank}, t }` | what each tamed creature knew |
 | `opts` | `replace=true, layout?, freeOffset?, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`layout`: framed/side/free, v1.9.11; `freeOffset`: Free layout's offset from Blizzard's window; `planOpen`: the build plan tray is open) |
-| `pos` | `{ point, rel, x, y }` | window position on its own. (`trainerPos` is a leftover from before v1.5: while attached, dragging moves Blizzard's window, so it is no longer written) |
+| `pos` | `{ point, rel, x, y }` | window position on its own. (`trainerPos` is a leftover from before v1.5: while attached, dragging moves Blizzard's window, so it is no longer written; reset clears it) |
+| `blizzPos` | `{ point, rel, x, y }` | where you last dragged Blizzard's Beast Training window (Framed, Side by side), on UIParent; put back when it opens (v1.9.13) |
 | `loyalty` | see §10 | loyalty recorder |
 | `directWorked`, `directNoEvent` | counters | direct-select attempts (v1.3.2; it skips itself after two "no event" results) |
 
@@ -359,6 +360,18 @@ attaches to its right edge, and one border is drawn behind both windows:
 - Dragging our window while attached calls `ClassTrainerFrame:StartMoving()`, which works because Blizzard marks it
   movable; ours follows. On its own, our window drags itself and remembers `db.pos`. No dragging in combat, because the
   secure buttons hang on the window.
+- **Remembered spots (v1.9.13):** Blizzard opens its window at its usual UI-panel spot every time, so before v1.9.13 a
+  Framed or Side by side drag was forgotten on the next open. Now the drag saves Blizzard's window's point
+  (`db.blizzPos`), and `UI.AttachToTrainer`, on the first attach of each open (0.05 s after TRAINER_SHOW, after
+  Blizzard placed it), notes its usual spot (`UI.blizzHome`) and moves it to `blizzPos` (ClearAllPoints + SetPoint on
+  UIParent; not in combat). This is the one write to Blizzard's window besides StartMoving: position only, never
+  alpha, strata, size, scroll or selection. Blizzard's panel manager can still move it (opening another left-side
+  panel), and then it stays there until the next open. **Needs an in-game check that Train still works after a
+  restored position** (nothing Blizzard's trainer code reads is written, so it shouldn't taint).
+- **Reset layout** (title bar, left of Build plan; `/ptp resetlayout`; v1.9.13): Framed, default scale
+  (`opts.scale = nil`), every saved spot cleared (`pos`, `trainerPos`, `blizzPos`, `freeOffset`) and, while Beast
+  Training is open, Blizzard's window put back at `blizzHome`; then the window reopens (`UI.SwitchLayout`). Not in
+  combat. `/ptp resetpos` clears the spots only, keeping layout and size.
 - **Layouts** (`T.Layout()`, `opts.layout`; v1.9.11): the "Layout: …" button next to the tabs cycles, and `/ptp
   replace`, `/ptp dock`, `/ptp free` set:
   - **Framed** (default): one border round both (`T.WrapMode()`);
@@ -730,7 +743,8 @@ and aims Train, one build per pet.
 | `origin` | set the summoned pet's origin from your target |
 | `replace` / `dock` / `free` | layout with Beast Training: framed together / side by side / free (v1.9.11) |
 | `scale N` | window scale, 0.6–2 |
-| `resetpos` | reset the window position |
+| `resetpos` | reset the window positions (ours, and Blizzard's window's remembered spot) |
+| `resetlayout` | reset layout: Framed, default size, usual spots (the Reset layout button) |
 | `loyalty` | loyalty report |
 | `loyalty export` | copyable loyalty data |
 | `debug` | toggle debug and print the trainer, frame and pet report (`T.DebugReport`) |
@@ -741,7 +755,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 354 checks at v1.9.12; all must pass before a push.
+- `lua5.1 tests/run.lua`. 360 checks at v1.9.13; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -813,6 +827,7 @@ and aims Train, one build per pet.
 | 1.9.10 | Identify pets by Forever's `petNumber`, then the GUID only within a session, then the name (origin first); stop retiring records by GUID at tame | the GUID changes between sessions: the Spider got an empty record and "tamed before Pet Training+" (Shannon, Dec 3); `petNumber` confirmed stable across a relog |
 | 1.9.11 | Free layout: Pet Training+ anywhere at its own scale, kept at its spot relative to Blizzard's window; resize grip in the bottom-right corner | a user's request on CurseForge (scale it alone, keep its position relative to Blizzard's window); Shannon's request for a proportional resize handle. Matching BlizzMove's scaling and an on-screen scale control were left out (Shannon: just the Free layout) |
 | 1.9.12 | Switching layout while Beast Training is open closes and reopens Pet Training+ | Framed → Free in place left the window half drawn (Shannon, in-game); reopening fixed it, so the switch now does the same. Cause not pinned down |
+| 1.9.13 | Remember where Blizzard's window was dragged; Reset layout button | Shannon: it should remember its last position, with a reset. Free and standalone already remembered theirs; Framed and Side by side moved Blizzard's window, which Blizzard puts back at its usual spot on every open, so its spot is saved and restored (position only). Reset resets layout, size and spots together |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

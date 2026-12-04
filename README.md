@@ -47,7 +47,8 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
   Blizzard's window (the **Layout** button next to the tabs does the same)
 - Drag the grip in the window's bottom-right corner to make it bigger or smaller
 - `/ptp resetpos`: put the window back in its default place (it can be dragged anywhere; while Beast Training is open,
-  dragging moves both windows together)
+  dragging moves both windows together, and they open there next time)
+- `/ptp resetlayout` or the **Reset layout** button in the title bar: back to Framed, the default size and the usual spots
 - `/ptp scale 1.3`: window size (text included); 1.3 is the default, capped to fit your screen
 - `/ptp debug`: print what the addon sees (trainer frames, pet, last log line)
 - `/ptp reset`: clear this character's known ranks, pets and log
