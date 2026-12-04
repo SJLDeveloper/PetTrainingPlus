@@ -794,10 +794,14 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
     ns.debug = not ns.debug
     ns.Print("debug " .. (ns.debug and "on" or "off"))
     if ns.T and ns.T.DebugReport then ns.T.DebugReport() end
-  elseif msg == "dock" or msg == "replace" then
-    ns.db.opts.replace = (msg == "replace")
-    ns.Print(ns.db.opts.replace and "Beast Training: Blizzard's window and Pet Training+ framed together as one."
-      or "Beast Training: Blizzard's window and Pet Training+ as two windows side by side.")
+  elseif msg == "dock" or msg == "replace" or msg == "free" then
+    local l = ({ replace = "framed", dock = "side", free = "free" })[msg]
+    if ns.T and ns.T.SetLayout then ns.T.SetLayout(l) end
+    ns.Print(({
+      framed = "Beast Training: Blizzard's window and Pet Training+ framed together as one.",
+      side = "Beast Training: Blizzard's window and Pet Training+ as two windows side by side.",
+      free = "Beast Training: drag Pet Training+ anywhere; it keeps its own size (/ptp scale) and stays at that spot next to Blizzard's window.",
+    })[l])
     if ns.T and ns.T.ApplyMode then ns.T.ApplyMode() end
   elseif msg:match("^scale") then
     local v = tonumber(msg:match("^scale%s+([%d%.]+)"))
@@ -819,7 +823,7 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
     ns.Print("This character's known ranks, pets and log were cleared.")
   elseif msg == "help" or msg == "?" then
     ns.Print("/ptp — open/close · /ptp log — learn log · /ptp origin — set your pet's origin to your target")
-    ns.Print("/ptp replace | dock — how the window behaves in Beast Training · /ptp scale 1.3 — window size")
+    ns.Print("/ptp replace | dock | free — layout with Beast Training · /ptp scale 1.3 (or drag the corner grip) — window size")
     ns.Print("Drag the window anywhere (in Beast Training, dragging moves both windows) · /ptp resetpos — put it back")
     ns.Print("/ptp loyalty — loyalty level, rate and progress · /ptp loyalty export — copy the recorded loyalty data")
     ns.Print("/ptp reset — clear this character")

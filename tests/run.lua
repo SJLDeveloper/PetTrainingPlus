@@ -402,11 +402,49 @@ M.scroll = 5; M.rebuildRows(); M.advance(0.5)
 check(ns.T.state == "select", "Bite 4 found")
 ns.UI.Select(ns.byKey["Arcane Resistance"], ns.byKey["Arcane Resistance"].rankBy[1]); M.advance(2)
 check(ns.T.state == "scroll" and ns.T.scrollDir == "up", "Arcane Resistance 1 above: scroll up")
--- "Unframe": two windows side by side, no shared border; again: framed
-ns.UI.frame.blizz._scripts.OnClick(ns.UI.frame.blizz)
-check(not ns.T.wrapped and plainLook() and ns.UI.attached, "Unframe: two windows, no border")
-ns.UI.frame.blizz._scripts.OnClick(ns.UI.frame.blizz)
-check(wrappedLook(), "Frame together: one border again")
+-- the layout button cycles Framed → Side by side → Free → Framed (v1.9.11)
+local LB = ns.UI.frame.blizz
+check(LB.label:GetText() == "Layout: Framed", "layout button: " .. LB.label:GetText())
+LB._scripts.OnClick(LB)
+check(not ns.T.wrapped and plainLook() and ns.UI.attached and LB.label:GetText() == "Layout: Side by side", "Side by side: two windows, no border")
+LB._scripts.OnClick(LB)
+check(not ns.T.wrapped and plainLook() and ns.UI.attached and ns.T.Layout() == "free" and LB.label:GetText() == "Layout: Free", "Free: no border, still linked to Beast Training")
+-- Free: drag it somewhere; it stays there relative to Blizzard's window, at its own scale
+local win = ns.UI.frame
+local savedUW, savedScale = rawget(UIParent, "_w"), ns.db.opts.scale
+tf._left, tf._top, tf._w, tf._h = 1200, 800, 384, 512
+UIParent._w = 1920
+ns.db.opts.scale = 0.9
+ns.T.SetLayout("side"); ns.T.ApplyMode()
+local sideScale = win:GetScale()
+ns.T.SetLayout("free"); ns.T.ApplyMode()
+check(sideScale < 0.7 and math.abs(win:GetScale() - 0.9) < 0.01,
+  ("Free: its own scale (%.2f); Side by side is squeezed into the room beside Blizzard's window (%.2f)"):format(win:GetScale(), sideScale))
+win._left, win._top = 300, 900
+win._scripts.OnDragStart(win); win._scripts.OnDragStop(win)
+local fo = ns.db.opts.freeOffset
+local ep = { win:GetPoint() }
+local k = tf:GetEffectiveScale() / win:GetEffectiveScale()
+check(fo and math.abs(fo.x - (300 - 1584 * k)) < 0.01 and math.abs(fo.y - (900 - 800 * k)) < 0.01, ("dragged: offset from Blizzard's window saved (%.0f, %.0f)"):format(fo and fo.x or 0, fo and fo.y or 0))
+check(ep[1] == "TOPLEFT" and ep[2] == tf and ep[3] == "TOPRIGHT", "and it hangs on Blizzard's window there, so it follows it when it moves")
+-- open again later: same spot
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+check(not win:IsShown(), "Free: closes with Beast Training")
+tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+ep = { win:GetPoint() }
+check(win:IsShown() and ep[2] == tf and math.abs(ep[4] - fo.x) < 0.01 and math.abs(ep[5] - fo.y) < 0.01, "opened again: back at the same spot next to Blizzard's window")
+-- a different scale from Blizzard's window: the offset is in Pet Training+'s own units
+win._eff, tf._eff = 1.3, 0.8
+win._left, win._top = 500, 700
+win._scripts.OnDragStart(win); win._scripts.OnDragStop(win)
+fo = ns.db.opts.freeOffset
+check(math.abs(fo.x - (500 - 1584 * 0.8 / 1.3)) < 0.01, "different scales: offset converted to its own units")
+win._eff, tf._eff = nil, nil
+LB._scripts.OnClick(LB)
+check(wrappedLook() and ns.T.Layout() == "framed", "Framed: one border again")
+UIParent._w = savedUW; ns.db.opts.scale = savedScale
+tf._left, tf._top, tf._w, tf._h = nil, nil, nil, nil
+ns.T.ApplyMode()
 ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
 check(not ns.T.wrapped and plainLook(), "closing Beast Training ends everything")
 check(#M.errors == 0, "no errors")
@@ -705,7 +743,8 @@ check(LY.Status().resting and LY.Status().etaSec == nil, "resting: no ETA (pause
 M.advance(30); M.resting = false
 check(math.abs(arun.rateSec - r0) < 1 and arun.summonedSec - s0 >= 55, "resting: summoned time counts, loyalty doesn't (v1.7.6)")
 M.combat = true; M.resting = true; M.advance(20); M.combat = false; M.resting = false; M.advance(1)
-check(math.abs(arun.rateSec - r0) < 1 + 20 * 2, "resting in combat doesn't build loyalty either")
+-- (samples are 5 s apart: up to one interval after the fight can fall either side of it)
+check(math.abs(arun.rateSec - r0) <= 1 + 20 * 5, "resting in combat doesn't build loyalty either (" .. (arun.rateSec - r0) .. " of 400)")
 M.fire("PLAYER_UPDATE_RESTING"); M.advance(0.5)
 check(ns.UI.frame.petbar.loy.state ~= "paused", "loyalty bar resumes on leaving the inn")
 M.advance(10)
@@ -832,10 +871,10 @@ check(not win:IsShown(), "on its own: the X closes it after a fight")
 ns.UI.Show(); M.advance(0.3)
 win._left, win._top = 300, 700; M.advance(0.3)
 local p = { act:GetPoint() }
-check(p[2] == UIParent and math.abs(p[4] - (win:GetRight() - 12)) < 0.01, "Train button follows the window (anchored to the screen)")
+check(p[2] == UIParent and math.abs(p[4] - (win:GetRight() - 16)) < 0.01, "Train button follows the window (anchored to the screen)")
 win._left = 420; M.advance(0.3)
 p = { act:GetPoint() }
-check(math.abs(p[4] - (win:GetRight() - 12)) < 0.01, "and moves with it")
+check(math.abs(p[4] - (win:GetRight() - 16)) < 0.01, "and moves with it")
 ns.UI.Hide(true); M.advance(0.3)
 -- 1.9.0: build planner. One plan per pet, against the TP of a target pet level and loyalty.
 local P = ns.Plan
@@ -1180,5 +1219,58 @@ M.units.pet = { name = "Arachne", level = 20, guid = "Pet-0-1-2-3-165189-5566778
 M.fire("UNIT_PET", "player"); M.advance(2)
 check(ns.pet.rec ~= spider, "another spider named Arachne (different petNumber) doesn't get the first one's record")
 M.petNumber = nil
+-- 1.9.11: the resize grip in the bottom-right corner scales the window proportionally, top-left held
+ns.UI.Show(); M.advance(0.3)
+local gw = ns.UI.frame
+local grip = PetTrainingPlusResizeGrip
+check(grip and grip:IsShown() and select(1, grip:GetPoint()) == "BOTTOMRIGHT", "resize grip in the bottom-right corner")
+local savedScale0, savedUW0 = ns.db.opts.scale, rawget(UIParent, "_w")
+UIParent._w = 3000
+ns.db.opts.scale = 1.0; ns.UI.ApplyLayout()
+gw._left, gw._top = 100, 590
+M.cursor = { 100 + 790 * 1.5, 590 - 100 }
+GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
+grip._scripts.OnMouseDown(grip, "LeftButton")
+grip._scripts.OnUpdate(grip, 0.016)
+check(math.abs(ns.db.opts.scale - 1.5) < 0.011 and math.abs(gw:GetScale() - math.min(1.5, ns.UI.frame:GetScale())) < 0.011,
+  "dragged to 1.5× the width: scale 1.5 (" .. ns.db.opts.scale .. ")")
+local tl = { gw:GetPoint() }
+check(tl[1] == "TOPLEFT" and tl[2] == UIParent and math.abs(tl[4] * gw:GetScale() - 100) < 0.5 and math.abs(tl[5] * gw:GetScale() - 590) < 0.5,
+  "the top-left corner stays put")
+M.cursor = { 100 + 10, 590 - 10 }
+grip._scripts.OnUpdate(grip, 0.016)
+check(ns.db.opts.scale == 0.6, "can't go below 0.6")
+M.cursor = { 100 + 790 * 5, 590 - 560 * 5 }
+grip._scripts.OnUpdate(grip, 0.016)
+check(ns.db.opts.scale == 2, "can't go above 2")
+M.cursor = { 100, 590 - 560 * 1.2 }
+grip._scripts.OnUpdate(grip, 0.016)
+check(math.abs(ns.db.opts.scale - 1.2) < 0.011, "dragging down alone also scales (proportional, by the larger of width and height)")
+grip._scripts.OnMouseUp(grip)
+check(ns.db.pos and ns.db.pos.point == "TOPLEFT", "the spot is saved")
+M.combat = true
+grip._scripts.OnMouseDown(grip, "LeftButton")
+check(rawget(grip._scripts, "OnUpdate") == nil, "no resizing in combat")
+M.combat = false
+-- in the Free layout the grip keeps the top-left at the same spot next to Blizzard's window
+ns.T.SetLayout("free")
+tf._left, tf._top, tf._w, tf._h = 200, 800, 384, 512
+tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(2.5)
+ns.db.opts.scale = 1.0; ns.UI.ApplyLayout()
+gw._left, gw._top = 700, 760
+local function screenTL() local fe = gw:GetEffectiveScale(); local o = ns.db.opts.freeOffset
+  return o.x * fe + tf:GetRight() * tf:GetEffectiveScale(), o.y * fe + tf:GetTop() * tf:GetEffectiveScale() end
+ns.db.opts.freeOffset = { x = 700 - 584, y = 760 - 800 }
+local bx, by = screenTL()
+M.cursor = { 700 + 790 * 1.4, 760 - 100 }
+grip._scripts.OnMouseDown(grip, "LeftButton"); grip._scripts.OnUpdate(grip, 0.016); grip._scripts.OnMouseUp(grip)
+local ax, ay = screenTL()
+local fp = { gw:GetPoint() }
+check(math.abs(ns.db.opts.scale - 1.4) < 0.011 and math.abs(ax - bx) < 0.5 and math.abs(ay - by) < 0.5 and fp[2] == tf,
+  ("Free: resized to %.2f, top-left still at (%.0f, %.0f), still hung on Blizzard's window"):format(ns.db.opts.scale, ax, ay))
+ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+ns.T.SetLayout("framed")
+tf._left, tf._top, tf._w, tf._h = nil, nil, nil, nil
+ns.db.opts.scale = savedScale0; UIParent._w = savedUW0; ns.UI.ApplyLayout(); ns.UI.Hide(true)
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")

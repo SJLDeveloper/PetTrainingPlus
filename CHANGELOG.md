@@ -12,6 +12,13 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.11 (2026-12-03)
+
+- **Free layout.** A third layout with Beast Training (the **Layout** button next to the tabs, or `/ptp free`): drag
+  Pet Training+ anywhere, at its own size, and it stays at that spot next to Blizzard's window, following it when it
+  moves (by you or an addon like BlizzMove).
+- **Resize grip.** Drag the bottom-right corner to make the window bigger or smaller, keeping its shape.
+
 ## 1.9.10 (2026-12-03)
 
 - **Fixed:** after a relog, a pet could be treated as a new one ("tamed before Pet Training+"), losing sight of its

@@ -157,7 +157,12 @@ function Frame:GetRight() local l = rawget(self, "_left"); return l and (l + (ra
 function Frame:GetBottom() local t = rawget(self, "_top"); return t and (t - (rawget(self, "_h") or 100)) end
 function Frame:GetEffectiveAlpha() return rawget(self, "_effAlpha") or 1 end
 function Frame:GetTop() return rawget(self, "_top") end
-function Frame:GetEffectiveScale() return rawget(self, "_eff") or 1 end
+function Frame:GetEffectiveScale()
+  local e = rawget(self, "_eff")
+  if e then return e end
+  local parent = rawget(self, "_parent")
+  return (rawget(self, "_scale") or 1) * (parent and parent:GetEffectiveScale() or 1)
+end
 function Frame:GetWidth() return rawget(self, "_w") or 100 end
 function Frame:SetWidth(v) self._w = v end
 function Frame:SetSize(w, h) self._w, self._h = w, h end

@@ -42,8 +42,10 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
 - `/ptp log`: open the Learn Log
 - `/ptp loyalty`: loyalty level, rate and progress; `/ptp loyalty export`: the recorded loyalty data, to copy
 - `/ptp origin`: for a pet tamed before you installed this, target a beast of the same kind and use this to set its origin
-- `/ptp replace` or `/ptp dock`: Beast Training and Pet Training+ framed together as one window (the default), or as
-  two windows side by side
+- `/ptp replace`, `/ptp dock` or `/ptp free`: with Beast Training, Pet Training+ framed together with Blizzard's window
+  (the default), side by side with it, or free: drag it anywhere, at its own size, and it stays at that spot next to
+  Blizzard's window (the **Layout** button next to the tabs does the same)
+- Drag the grip in the window's bottom-right corner to make it bigger or smaller
 - `/ptp resetpos`: put the window back in its default place (it can be dragged anywhere; while Beast Training is open,
   dragging moves both windows together)
 - `/ptp scale 1.3`: window size (text included); 1.3 is the default, capped to fit your screen

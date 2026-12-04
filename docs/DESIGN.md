@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.10** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.11** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -211,7 +211,7 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 | `famNames` | `[familyID] = name` | family names in the client's language |
 | `locNames` | `[lowercase local name] = key` | localized skill names → English key |
 | `creatures` | `[npcID] = { name, teaches = {key=rank}, t }` | what each tamed creature knew |
-| `opts` | `replace=true, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`planOpen`: the build plan tray is open) |
+| `opts` | `replace=true, layout?, freeOffset?, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`layout`: framed/side/free, v1.9.11; `freeOffset`: Free layout's offset from Blizzard's window; `planOpen`: the build plan tray is open) |
 | `pos` | `{ point, rel, x, y }` | window position on its own. (`trainerPos` is a leftover from before v1.5: while attached, dragging moves Blizzard's window, so it is no longer written) |
 | `loyalty` | see §10 | loyalty recorder |
 | `directWorked`, `directNoEvent` | counters | direct-select attempts (v1.3.2; it skips itself after two "no event" results) |
@@ -359,8 +359,17 @@ attaches to its right edge, and one border is drawn behind both windows:
 - Dragging our window while attached calls `ClassTrainerFrame:StartMoving()`, which works because Blizzard marks it
   movable; ours follows. On its own, our window drags itself and remembers `db.pos`. No dragging in combat, because the
   secure buttons hang on the window.
-- The "Unframe" / "Frame together" button next to the tabs, and `/ptp dock` / `/ptp replace`, switch between one border
-  around both (`opts.replace = true`, the default) and two windows side by side.
+- **Layouts** (`T.Layout()`, `opts.layout`; v1.9.11): the "Layout: …" button next to the tabs cycles, and `/ptp
+  replace`, `/ptp dock`, `/ptp free` set:
+  - **Framed** (default): one border round both (`T.WrapMode()`);
+  - **Side by side**: two windows, ours at Blizzard's top-right +6;
+  - **Free** (a user's request on CurseForge, Dec 3): Pet Training+ wherever you drag it, at its own scale (not capped
+    by the room beside Blizzard's window; only by the screen height), hanging on Blizzard's window at the saved offset
+    `opts.freeOffset` (TOPLEFT on its TOPRIGHT, in our own scale's units: `x = left − tf.right × te/fe`), so it
+    follows that window when you or another addon (BlizzMove, MoveAnything) move it. Dragging moves only our window
+    and saves the offset (`saveFreeOffset`). It still opens and closes with Beast Training, and the secure buttons
+    follow it (v1.8.2 tracker). Pet Training+ never scales Blizzard's window.
+  Before v1.9.11 the setting was `opts.replace` (true/false), still read when `opts.layout` is unset.
 
 ### Session lifecycle
 1. `TRAINER_SHOW` → `decide()` after 0.05 s. If it's Beast Training, `T.BeginBeast()`; otherwise it's an NPC trainer
@@ -667,6 +676,12 @@ and aims Train, one build per pet.
 ## 11. The window (UI.lua)
 
 - Size: 790×560 at scale 1.3 (`/ptp scale 0.6–2`).
+- **Resize grip** (v1.9.11, Shannon): the size grabber in the bottom-right corner (`PetTrainingPlusResizeGrip`) scales
+  the whole window proportionally, tray included: the scale that puts the corner under the cursor, taking the larger
+  of the width and height ratios, rounded to 0.01 and clamped to 0.6–2; it sets `opts.scale`, like `/ptp scale`. The
+  top-left corner is held (`holdTopLeft`: on its own, re-anchored TOPLEFT on the screen; Free, the offset from
+  Blizzard's window recomputed; Framed and Side by side hang on Blizzard's window anyway, and their room cap still
+  applies). Not in combat. The secure Train button moved 4 px left (−16) to clear it.
 - Tabs: **Skills** and **Log**.
 - **Loyalty bar** (v1.8.0, `PetTrainingPlusLoyaltyBar`, `petbar.loy`): sits on the pet bar's top line, filling the gap
   between the pet's details and the TP count (anchored LEFT to `info`'s right, RIGHT to `tp`'s left), so it is centred
@@ -709,7 +724,7 @@ and aims Train, one build per pet.
 | (none) | open/close the window |
 | `log` | open the Log tab |
 | `origin` | set the summoned pet's origin from your target |
-| `replace` / `dock` | framed together / two windows |
+| `replace` / `dock` / `free` | layout with Beast Training: framed together / side by side / free (v1.9.11) |
 | `scale N` | window scale, 0.6–2 |
 | `resetpos` | reset the window position |
 | `loyalty` | loyalty report |
@@ -722,7 +737,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 334 checks at v1.9.10; all must pass before a push.
+- `lua5.1 tests/run.lua`. 351 checks at v1.9.11; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -732,6 +747,7 @@ and aims Train, one build per pet.
   - `C_PetInfo` loyalty and happiness;
   - texture colours (`Get/SetColorTexture`), backdrop border colours (`Get/SetBackdropBorderColor`), `SetAllPoints`
     and text alignment (`Get/SetJustifyH`);
+  - **effective scale** (v1.9.11): own scale × parent's, unless `_eff` is set (it used to be 1 for every frame);
   - **protection** (v1.8.2): `IsProtected()` follows WoW's rule (secure templates, plus every frame a protected frame
     is anchored to, down the chain; all anchors are recorded), and in combat `Show`, `Hide`, `SetPoint`,
     `ClearAllPoints` and `SetScale` on a protected frame are blocked and counted in `M.blocked` / `M.blockedLast`.
@@ -791,6 +807,7 @@ and aims Train, one build per pet.
 | 1.9.8 | Warn before training a rank not in the build plan; the warning's "Train anyway" is itself a secure Train | Shannon's request; an ordinary popup button can't train, and Blizzard's own Train can't be intercepted |
 | 1.9.9 | A rank's TP is only checked when it costs more than 0 | Shannon: Growl (free) was blocked on new pets with negative free TP; Blizzard only checks a cost above 0 |
 | 1.9.10 | Identify pets by Forever's `petNumber`, then the GUID only within a session, then the name (origin first); stop retiring records by GUID at tame | the GUID changes between sessions: the Spider got an empty record and "tamed before Pet Training+" (Shannon, Dec 3); `petNumber` confirmed stable across a relog |
+| 1.9.11 | Free layout: Pet Training+ anywhere at its own scale, kept at its spot relative to Blizzard's window; resize grip in the bottom-right corner | a user's request on CurseForge (scale it alone, keep its position relative to Blizzard's window); Shannon's request for a proportional resize handle. Matching BlizzMove's scaling and an on-screen scale control were left out (Shannon: just the Free layout) |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

@@ -167,7 +167,21 @@ function T.Wrap(on)
   if ns.UI and ns.UI.SetFramed then ns.UI.SetFramed(T.wrapped) end
 end
 
-function T.WrapMode() return ns.db.opts.replace and true or false end
+-- Layout while Beast Training is open (v1.9.11): "framed" (one border round both windows), "side" (two windows side
+-- by side) or "free" (Pet Training+ wherever you drag it, at its own scale, kept at that spot relative to Blizzard's
+-- window). opts.replace (true/false) was the setting before v1.9.11 and still decides when no layout is set.
+T.LAYOUTS = { "framed", "side", "free" }
+function T.Layout()
+  local o = ns.db and ns.db.opts
+  if not o then return "framed" end
+  if o.layout == "framed" or o.layout == "side" or o.layout == "free" then return o.layout end
+  return o.replace == false and "side" or "framed"
+end
+function T.SetLayout(l)
+  ns.db.opts.layout = l
+  ns.db.opts.replace = (l == "framed")
+end
+function T.WrapMode() return T.Layout() == "framed" end
 T.ReplaceMode = T.WrapMode
 
 function T.ApplyMode()

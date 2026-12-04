@@ -925,7 +925,7 @@ function UI.RefreshPet()
     f.mode:SetText("")
   end
   f.blizz:SetShown(T.beast)
-  f.blizz.label:SetText(T.WrapMode() and "Unframe" or "Frame together")
+  f.blizz.label:SetText(({ framed = "Layout: Framed", side = "Layout: Side by side", free = "Layout: Free" })[T.Layout()])
 end
 
 function UI.OnTrainState()
@@ -1184,11 +1184,28 @@ local function savePosition()
   if UI.attached then ns.db.trainerPos = pos else ns.db.pos = pos end
 end
 
+-- Free layout (v1.9.11): Pet Training+ hangs on Blizzard's window at an offset you choose by dragging it, so it
+-- follows that window when it moves (yours, or an addon's like BlizzMove). The offset is in our own scale's units.
+local FREE_DEFAULT = { x = 12, y = 0 }
+local function freeAnchor(tf)
+  local o = ns.db.opts.freeOffset or FREE_DEFAULT
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", tf, "TOPRIGHT", o.x or 12, o.y or 0)
+end
+local function saveFreeOffset(tf)
+  local fl, ft = ns.clean(f:GetLeft()), ns.clean(f:GetTop())
+  local tr, tt = ns.clean(tf:GetRight()), ns.clean(tf:GetTop())
+  local fe, te = ns.clean(f:GetEffectiveScale()), ns.clean(tf:GetEffectiveScale())
+  if not (fl and ft and tr and tt and fe and te and fe > 0) then return end
+  ns.db.opts.freeOffset = { x = fl - tr * te / fe, y = ft - tt * te / fe }
+  freeAnchor(tf)
+end
+
 local movingTrainer
 local function startMove()
   if ns.InCombat() then return end -- the secure buttons hang on the window: it can't move in combat
   local tf = _G.ClassTrainerFrame
-  if UI.attached and tf and tf:IsShown() and tf.IsMovable and tf:IsMovable() then
+  if UI.attached and T.Layout() ~= "free" and tf and tf:IsShown() and tf.IsMovable and tf:IsMovable() then
     -- we hang on Blizzard's window: move it (Blizzard marks it movable), ours follows
     movingTrainer = tf
     tf:StartMoving()
@@ -1203,13 +1220,18 @@ local function stopMove()
     if T.wrapped then UI.SetFramed(true) end
   else
     f:StopMovingOrSizing()
-    savePosition()
+    local tf = _G.ClassTrainerFrame
+    if UI.attached and T.Layout() == "free" and tf then
+      saveFreeOffset(tf) -- remember where it sits relative to Blizzard's window, and hang on it there
+    else
+      savePosition()
+    end
   end
 end
 
 function UI.ResetPosition()
   if not ns.db then return end
-  ns.db.pos, ns.db.trainerPos = nil, nil
+  ns.db.pos, ns.db.trainerPos, ns.db.opts.freeOffset = nil, nil, nil
   if not f then return end
   if T.beast then T.ApplyMode() else
     f:ClearAllPoints()
@@ -1238,7 +1260,8 @@ local function windowScale()
   if type(uw) == "number" and uw > 0 then
     local room = uw * 0.98
     local tf = _G.ClassTrainerFrame
-    if UI.attached and tf then
+    -- (Free layout: its own scale, like the window on its own)
+    if UI.attached and tf and T.Layout() ~= "free" then
       local r, te = ns.clean(tf:GetRight()), ns.clean(tf:GetEffectiveScale())
       local ue = ns.clean(UIParent:GetEffectiveScale()) or 1
       if r and te then room = uw - (r * te / ue) - 30 end
@@ -1253,6 +1276,86 @@ function UI.ApplyLayout()
   f:SetScale(windowScale())
   W = BASE_W
   f:SetWidth(W)
+end
+
+-- ------------------------------------------------------------------ resize grip (v1.9.11)
+-- Drag the bottom-right corner to scale the whole window proportionally (the build plan tray with it). The top-left
+-- corner stays where it is; the result is the same setting as /ptp scale (0.6-2). Framed and Side by side still cap
+-- it to the room beside Blizzard's window.
+UI.SCALE_MIN, UI.SCALE_MAX = 0.6, 2
+local function cursorPx()
+  local x, y = GetCursorPosition()
+  return x, y
+end
+
+-- keep the window's top-left at this screen point (pixels) after a scale change
+local function holdTopLeft(leftPx, topPx)
+  local fe = ns.clean(f:GetEffectiveScale()) or 1
+  local tf = _G.ClassTrainerFrame
+  if UI.attached and tf and T.Layout() == "free" then
+    local tr, tt = ns.clean(tf:GetRight()), ns.clean(tf:GetTop())
+    local te = ns.clean(tf:GetEffectiveScale()) or 1
+    if tr and tt then
+      ns.db.opts.freeOffset = { x = leftPx / fe - tr * te / fe, y = topPx / fe - tt * te / fe }
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", tf, "TOPRIGHT", ns.db.opts.freeOffset.x, ns.db.opts.freeOffset.y)
+    end
+  elseif not UI.attached then
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", leftPx / fe, topPx / fe)
+  end
+  -- (Framed, Side by side: it hangs on Blizzard's window's top-right; nothing to do)
+end
+
+function UI.BuildGrip()
+  local g = CreateFrame("Button", "PetTrainingPlusResizeGrip", f)
+  g:SetSize(12, 12)
+  g:SetPoint("BOTTOMRIGHT", -2, 2)
+  g:SetFrameLevel(f:GetFrameLevel() + 20)
+  g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  local drag
+  g:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" or ns.InCombat() then return end
+    local fe = ns.clean(f:GetEffectiveScale()) or 1
+    local l, t = ns.clean(f:GetLeft()), ns.clean(f:GetTop())
+    if not (l and t) then return end
+    local pe = fe / (f:GetScale() or 1) -- the parent's effective scale
+    drag = { left = l * fe, top = t * fe, pe = pe }
+    self:SetScript("OnUpdate", function()
+      if ns.InCombat() then return end
+      local cx, cy = cursorPx()
+      if not (cx and cy) then return end
+      -- proportional: the size that puts the corner under the cursor, the larger of width and height
+      local sw = (cx - drag.left) / (BASE_W * drag.pe)
+      local sh = (drag.top - cy) / (H * drag.pe)
+      local s = math.max(UI.SCALE_MIN, math.min(UI.SCALE_MAX, math.max(sw, sh)))
+      s = math.floor(s * 100 + 0.5) / 100
+      if s ~= ns.db.opts.scale then
+        ns.db.opts.scale = s
+        UI.ApplyLayout()
+        holdTopLeft(drag.left, drag.top)
+      end
+    end)
+  end)
+  g:SetScript("OnMouseUp", function(self)
+    self:SetScript("OnUpdate", nil)
+    if not drag then return end
+    drag = nil
+    if not UI.attached then savePosition() end
+    if T.wrapped then UI.SetFramed(true) end
+    if f:IsShown() then UI.PlaceSecure() end
+  end)
+  tooltipFor(g, function()
+    GameTooltip:SetText("Resize")
+    GameTooltip:AddLine("Drag to make the window bigger or smaller (/ptp scale does the same).", 1, 1, 1, true)
+    if UI.attached and T.Layout() ~= "free" then
+      GameTooltip:AddLine("With Beast Training it can't grow past the room beside Blizzard's window; the Free layout can.", .7, .7, .7, true)
+    end
+  end)
+  f.grip = g
+  return g
 end
 
 function UI.ApplyScale()
@@ -1270,7 +1373,7 @@ local function anchorSecure(act, close)
   local r, b = f:GetRight(), f:GetBottom()
   if r and b then
     act:ClearAllPoints()
-    act:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", r - 12, b + 10)
+    act:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", r - 16, b + 10) -- (clear of the resize grip in the corner)
   end
   local cx, cy = f.close:GetCenter()
   if cx and cy then
@@ -1415,18 +1518,24 @@ function UI.Init()
   f.tabLog:SetPoint("LEFT", f.tabSkills, "RIGHT", 4, 0)
   f.tabLog:SetScript("OnClick", function() state.tab = "log"; UI.Refresh() end)
 
-  f.blizz = textButton(f, "Unframe", 130, 22)
+  -- layout with Beast Training: Framed → Side by side → Free → … (v1.9.11)
+  f.blizz = textButton(f, "Layout: Framed", 140, 22)
   f.blizz:SetPoint("LEFT", f.tabLog, "RIGHT", 12, 0)
   f.blizz:SetScript("OnClick", function()
     if ns.InCombat() then return end
-    ns.db.opts.replace = not ns.db.opts.replace
+    local cur, nextL = T.Layout(), "framed"
+    for i, l in ipairs(T.LAYOUTS) do if l == cur then nextL = T.LAYOUTS[i % #T.LAYOUTS + 1] end end
+    T.SetLayout(nextL)
     T.ApplyMode()
     UI.Refresh()
   end)
   tooltipFor(f.blizz, function()
-    GameTooltip:SetText("Beast Training")
-    GameTooltip:AddLine("Draw one border around Blizzard's Beast Training window and Pet Training+, or show them as two windows.", 1, 1, 1, true)
-    GameTooltip:AddLine("/ptp replace (framed) or /ptp dock (two windows) sets this for good.", .7, .7, .7)
+    GameTooltip:SetText("Layout with Beast Training")
+    GameTooltip:AddLine("Click to switch:", 1, 1, 1)
+    GameTooltip:AddLine("Framed: one border round Blizzard's window and Pet Training+.", 1, 1, 1, true)
+    GameTooltip:AddLine("Side by side: two windows next to each other.", 1, 1, 1, true)
+    GameTooltip:AddLine("Free: drag Pet Training+ anywhere; it keeps its own size (/ptp scale) and stays at that spot next to Blizzard's window, following it when it moves.", 1, 1, 1, true)
+    GameTooltip:AddLine("/ptp replace, /ptp dock or /ptp free sets this too.", .7, .7, .7)
   end)
 
   -- legend
@@ -1453,6 +1562,7 @@ function UI.Init()
   buildSkills(f)
   buildLog(f)
   if UI.BuildTray then UI.BuildTray(f) end -- the build plan tray (PlanUI.lua)
+  UI.BuildGrip()
   UI.ApplyLayout()
 
   f.footerText = fs(f, "GameFontHighlightSmall")
@@ -1558,9 +1668,13 @@ function UI.AttachToTrainer(trainer, framed)
   UI.attached = true
   setEscClose(false)
   UI.ApplyLayout()
-  f:ClearAllPoints()
-  -- beside Blizzard's window, tops level (framed: a little gap for the shared border)
-  f:SetPoint("TOPLEFT", trainer, "TOPRIGHT", framed and 12 or 6, 0)
+  if T.Layout() == "free" then
+    freeAnchor(trainer) -- where you put it, relative to Blizzard's window
+  else
+    f:ClearAllPoints()
+    -- beside Blizzard's window, tops level (framed: a little gap for the shared border)
+    f:SetPoint("TOPLEFT", trainer, "TOPRIGHT", framed and 12 or 6, 0)
+  end
   f:SetFrameStrata("MEDIUM")
 end
 
