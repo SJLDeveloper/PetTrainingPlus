@@ -135,6 +135,8 @@ local function tamedLoaded()
   return IsAddOnLoaded and IsAddOnLoaded(TADDON) and true or false
 end
 
+function TM.Covers(a) return a and a.kind ~= "general" or false end
+
 function TM.Available()
   return tamedLoaded() and SlashCmdList and SlashCmdList.TAMED ~= nil
 end
@@ -303,6 +305,13 @@ function L.Current()
   return L.AvailableList()[1]
 end
 function L.Available() return L.Current() ~= nil end
+-- whether the chosen one has a page for this skill (v1.9.20): Tamed lists only skills learned from beasts
+function L.Covers(a)
+  local k = L.Current()
+  if not (k and a) then return false end
+  local m = L.SOURCES[k].mod
+  return not m.Covers or m.Covers(a)
+end
 function L.Name() local k = L.Current(); return k and L.SOURCES[k].name end
 function L.Short() local k = L.Current(); return k and L.SOURCES[k].short end
 function L.Show(a, r)

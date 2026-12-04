@@ -316,6 +316,17 @@ do
   check(L.Current() == "tamed", "pick Tamed: switched")
   d.gear._scripts.OnClick(d.gear); d.gear._scripts.OnClick(d.gear)
   check(not d.srcMenu:IsShown(), "gear again closes it")
+  -- trainer-taught skills: Tamed has none, so no Find and no right-click there (v1.9.20); Forever Bestiary has them
+  local gs = ns.byKey["Great Stamina"]
+  ns.UI.state.ability, ns.UI.state.rank = gs, gs.rankBy[1]; ns.UI.RefreshDetail()
+  check(L.Current() == "tamed" and not d.bestiary:IsShown() and d.gear:IsShown(), "Tamed + trainer-taught skill: no Find")
+  local nPrints, gsRow = #M.prints, nil
+  for _, f in ipairs(M.allFrames) do if rawget(f, "pills") and f._scripts.OnClick then gsRow = f; break end end
+  local selBefore, aBefore = ns.UI.state.ability, gsRow and rawget(gsRow, "a")
+  if gsRow then gsRow.a = gs; gsRow._scripts.OnClick(gsRow, "RightButton"); M.advance(0.5); gsRow.a = aBefore end
+  check(gsRow and #M.prints == nPrints and ns.UI.state.ability == selBefore, ("right-click on it: nothing at all (row %s, prints %d→%d)"):format(tostring(gsRow ~= nil), nPrints, #M.prints))
+  L.Set("bestiary"); ns.UI.RefreshDetail()
+  check(d.bestiary:IsShown(), "Forever Bestiary + trainer-taught skill: Find shown")
   L.Set("bestiary")
   -- chosen one not loaded: the other one
   ns.db.opts.lookup = "tamed"; loadedNow.Tamed = false

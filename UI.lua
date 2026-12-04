@@ -86,15 +86,17 @@ local function tooltipFor(owner, fn)
 end
 
 -- right-click anywhere on a skill: show it in Forever Bestiary or Tamed (ns.Lookup, v1.9.16), at its rank if known
+-- (v1.9.20) only where the chosen one has the skill: Tamed has no trainer-taught skills; there a right-click does nothing
+local function canFind(a) return a and ns.Lookup and ns.Lookup.Covers(a) end
 local function rightClick(a, button, r)
   if button == "RightButton" then
-    if ns.Lookup then ns.Lookup.Show(a, r) end
+    if canFind(a) then ns.Lookup.Show(a, r) end
     return true
   end
 end
 local function lookupOn() return ns.Lookup and ns.Lookup.Available() end
-local function bestiaryHint()
-  if lookupOn() then GameTooltip:AddLine("Right-click: show in " .. ns.Lookup.Name(), .45, .75, 1) end
+local function bestiaryHint(a)
+  if canFind(a) then GameTooltip:AddLine("Right-click: show in " .. ns.Lookup.Name(), .45, .75, 1) end
 end
 UI.BestiaryHint = bestiaryHint
 
@@ -196,7 +198,7 @@ function UI.RankTooltip(r)
       GameTooltip:AddLine("In " .. (ns.pet and ns.pet.name or "your pet") .. "'s build plan.", .4, .8, 1, true)
     end
   end
-  bestiaryHint()
+  bestiaryHint(r and r.a)
 end
 
 -- ------------------------------------------------------------------ rank pills
@@ -369,7 +371,7 @@ local function makeListRow(parent, i)
     UI.Select(self.a)
   end)
   row:SetScript("OnEnter", function(self)
-    if not (self.a and lookupOn()) then return end
+    if not canFind(self.a) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(ns.AbilityName(self.a))
     GameTooltip:AddLine("Click: details · Right-click: show in " .. ns.Lookup.Name(), .45, .75, 1)
@@ -621,7 +623,8 @@ function UI.RefreshDetail()
   d.body:Show()
   d.icon:SetTexture(ns.AbilityIcon(a))
   d.name:SetText(ns.AbilityName(a))
-  d.bestiary:SetShown(lookupOn() or false) -- nothing to find in: no Find (v1.9.19)
+  -- nothing to find in, or the chosen one hasn't this skill: no Find (v1.9.19, v1.9.20)
+  d.bestiary:SetShown(canFind(a) or false)
   d.gear:Show() -- always: with nothing loaded it lists what Pet Training+ can work with
   if d.srcMenu:IsShown() then d.srcMenu:Update() end
   d.kind:SetText(a.kind == "general" and "Taught by pet trainers in the cities"
@@ -749,7 +752,7 @@ local function makeLogRow(parent, i)
       local w = whereText(e.where)
       if w then GameTooltip:AddLine("Learned in: " .. w, .8, .8, .8) end
       if e.raw and e.raw ~= "event" then GameTooltip:AddLine(e.raw, .5, .5, .5, true) end
-      bestiaryHint()
+      bestiaryHint(ns.byKey[e.key])
     end
   end)
   return row

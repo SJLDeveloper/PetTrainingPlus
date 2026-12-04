@@ -12,6 +12,10 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.20 (2026-12-03)
+
+- With Tamed chosen, skills taught by pet trainers (which Tamed doesn't list) no longer offer **Find** or a right-click.
+
 ## 1.9.19 (2026-12-03)
 
 - With neither Forever Bestiary nor Tamed installed, **Find** is hidden; the gear stays and lists the addons Pet

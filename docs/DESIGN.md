@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.19** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.20** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -556,13 +556,17 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
   include the ability's name (English key or `ns.AbilityName`) and a "+"/"-", clicks it if "+", scrolls the sidebar to it
   (best effort), then clicks the row under the header's parent whose text ends in the rank number (`r.r`; rank 1 with
   no rank). Up to 6 tries 0.1 s apart.
-- Tamed lists only abilities learned from beasts: `kind == "general"` abilities (taught by pet trainers) print a note
-  instead. A missing ability or rank prints a note too.
+- Tamed lists only abilities learned from beasts. `TM.Covers(a)` is false for `kind == "general"` (taught by pet
+  trainers), and with Tamed chosen those skills have no Find button, no right-click hint, and a right-click does
+  nothing at all (v1.9.20; before, it printed a note, which read as a quiet error). Forever Bestiary has pages for them
+  ("General abilities (trainer)"), so with it chosen they work. A missing ability or rank still prints a note.
 - `TM.BringToFront()` / `TM.SendBack()` as for Forever Bestiary (OnHide hooked once).
 - Its data also covers the rank's beasts and their map pins, so it opens at the exact rank: right-clicks pass the rank
   when there is one (rank boxes, rank-table rows, plan tray boxes, log entries; the View button uses the selected rank).
 
 ### Which one (`ns.Lookup`, v1.9.16)
+- `L.Covers(a)` (v1.9.20): the chosen source has a page for this skill (its `Covers`, or always). Gates Find,
+  right-clicks and the "Right-click: show in …" tooltip lines.
 - `opts.lookup`: "bestiary" or "tamed". `L.Current()` is the chosen one if it's loaded, else the first loaded
   (Forever Bestiary first). Every call site goes through `L.Show(a, r)`, `L.Available()`, `L.Name()`/`L.Short()` (tooltip
   hints, the Find button's tooltip) and `L.SendBack()` (a click on our window).
@@ -799,7 +803,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 393 checks at v1.9.19; all must pass before a push.
+- `lua5.1 tests/run.lua`. 396 checks at v1.9.20; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -878,6 +882,7 @@ and aims Train, one build per pet.
 | 1.9.17 | A visible "Use Tamed / Use Bestiary" button beside View | the right-click switch couldn't be found in game |
 | 1.9.18 | Find button and a gear with a radio menu replace "View in …" and "Use …" | Shannon's redesign: one plain action, the choice tucked behind the gear |
 | 1.9.19 | No Find with nothing to find in; the gear stays and lists what Pet Training+ can integrate with | Shannon: advertise the integrations, hide an action that can't work |
+| 1.9.20 | With Tamed chosen, trainer-taught skills have no Find and no right-click | Shannon: the note it printed was a quiet error; just don't offer it. Forever Bestiary lists them, so they work with it |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
