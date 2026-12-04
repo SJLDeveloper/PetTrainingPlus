@@ -1779,12 +1779,19 @@ function UI.OnTrainerClosed()
   if not f then return end
   UI.attached = false
   UI.wasShown = nil
-  setEscClose(true)
-  f:SetFrameStrata("HIGH")
-  UI.ApplyLayout() -- the full screen width is available again
-  restorePosition()
-  -- linked: Beast Training closed, Pet Training+ closes too (open it again any time with /ptp)
-  f:Hide()
-  placeSecure()
-  UI.Refresh()
+  -- linked: Beast Training closed, Pet Training+ closes too (open it again any time with /ptp). Hidden first (v1.9.15):
+  -- in game, after the window had been dragged, a step before this failed and left it open, half drawn, with the
+  -- Train button and X still up. The rest is guarded, so one failure can't leave it open again.
+  ns.Safe("close: hide", function() f:Hide() end)
+  if not ns.Safe("close: secure buttons", placeSecure) and not ns.InCombat() then
+    -- the plain way: hide them
+    local act, close = T.ActionButton(), T.CloseTrainerButton()
+    if act then act:Hide() end
+    if close then close:Hide() end
+  end
+  ns.Safe("close: Esc", setEscClose, true)
+  ns.Safe("close: layer", function() f:SetFrameStrata("HIGH") end)
+  ns.Safe("close: size", UI.ApplyLayout) -- the full screen width is available again
+  ns.Safe("close: position", restorePosition)
+  ns.Safe("close: refresh", UI.Refresh)
 end

@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.14** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.15** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -390,6 +390,16 @@ attaches to its right edge, and one border is drawn behind both windows:
   it half drawn in-game (only the rank pills and the secure buttons showed) until the next open; the exact cause wasn't
   found, and reopening fixed it.
 
+### Closing (v1.9.15)
+- `T.EndBeast` closes our window first (`UI.OnTrainerClosed`, which hides it before anything else), then the glow,
+  border, filters, Train and warning. Every step runs through `ns.Safe(what, fn, ...)` (Core.lua): a pcall, so one
+  failure can't stop the rest; each step's first error is printed in chat once a session ("error (close: …), please
+  report it"). If placing the secure buttons fails, they're hidden plainly (out of combat).
+- Why: in game (Shannon, Dec 3), dragging the window in any layout and then closing Beast Training left our window
+  open (`IsShown` true, alpha 1) but half drawn, only the rank pills, with the Train button and X still up. Closing a
+  second time worked. The mock can't reproduce it (drag then close passes in all three layouts), so the failing step
+  is not known yet: **open item, wait for the printed error.**
+
 ### Session lifecycle
 1. `TRAINER_SHOW` → `decide()` after 0.05 s. If it's Beast Training, `T.BeginBeast()`; otherwise it's an NPC trainer
    (`T.npcTrainerOpen`), whose list is scanned for `used` ranks (the hunter knows those).
@@ -757,7 +767,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 360 checks at v1.9.13; all must pass before a push.
+- `lua5.1 tests/run.lua`. 364 checks at v1.9.15; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -831,6 +841,7 @@ and aims Train, one build per pet.
 | 1.9.12 | Switching layout while Beast Training is open closes and reopens Pet Training+ | Framed → Free in place left the window half drawn (Shannon, in-game); reopening fixed it, so the switch now does the same. Cause not pinned down |
 | 1.9.13 | Remember where Blizzard's window was dragged; Reset layout button | Shannon: it should remember its last position, with a reset. Free and standalone already remembered theirs; Framed and Side by side moved Blizzard's window, which Blizzard puts back at its usual spot on every open, so its spot is saved and restored (position only). Reset resets layout, size and spots together |
 | 1.9.14 | The window is in the HIGH layer with Beast Training open too, raised on show | Shannon: it should surface near the top of the UI layers. Blizzard's own window can't be raised (DESIGN §3), so only ours moves up |
+| 1.9.15 | Closing hides our window first and guards every step (`ns.Safe`), printing the first error of each | after a drag, closing Beast Training left our window open and half drawn (Shannon's in-game check: shown, visible, alpha 1, Blizzard's window closed). The cause isn't found; this closes it regardless and reports the failing step |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---

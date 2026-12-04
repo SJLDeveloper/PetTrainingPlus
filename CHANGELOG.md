@@ -12,6 +12,12 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.15 (2026-12-03)
+
+- Fixed: after moving the window, closing Beast Training could leave Pet Training+ half open, with its rank boxes,
+  Train button and close button still on screen. If something goes wrong while closing, a message in chat now says
+  what; please report it.
+
 ## 1.9.14 (2026-12-03)
 
 - With Beast Training open, Pet Training+ now sits in a higher UI layer, above bags and most other addons' windows,

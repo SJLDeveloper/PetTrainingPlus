@@ -30,6 +30,21 @@ local api = ns.api
 
 function ns.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff7fd47fPet Training+|r " .. tostring(msg)) end
 
+-- Run one step so that an error can't stop the steps after it (v1.9.15, closing). Each step's first error is printed
+-- once a session, to be reported; it doesn't go to the error frame.
+ns.safeSeen = {}
+function ns.Safe(what, fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then
+    if not ns.safeSeen[what] then
+      ns.safeSeen[what] = true
+      ns.Print(("error (%s), please report it: %s"):format(what, tostring(err)))
+    end
+    if ns.debug then ns.lastSafeError = err end
+  end
+  return ok
+end
+
 function ns.After(sec, fn) if C_Timer and C_Timer.After then C_Timer.After(sec, fn) end end
 
 -- Runs fn once, sec seconds after the last call with this key.

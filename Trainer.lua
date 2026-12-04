@@ -230,15 +230,16 @@ function T.EndBeast()
   if not T.beast then return end
   T.beast = false
   T.target, T.mode = nil, "select"
-  T.ShowGlow(nil)
-  T.Wrap(false)
   T.lastWindowSel = nil
-  restoreFilters()
+  -- (v1.9.15) our window first, and every step guarded: a failure part-way used to leave it open (ns.Safe)
+  if ns.UI and ns.UI.OnTrainerClosed then ns.Safe("close", ns.UI.OnTrainerClosed) end
+  ns.Safe("close: glow", T.ShowGlow, nil)
+  ns.Safe("close: border", T.Wrap, false)
+  ns.Safe("close: filters", restoreFilters)
   driver:Hide()
-  T.SetSecure(nil)
-  T.HidePlanWarning()
-  if ns.UI and ns.UI.OnTrainerClosed then ns.UI.OnTrainerClosed() end
-  ns.Changed()
+  ns.Safe("close: Train", T.SetSecure, nil)
+  ns.Safe("close: warning", T.HidePlanWarning)
+  ns.Safe("close: changed", ns.Changed)
 end
 
 local function decide()

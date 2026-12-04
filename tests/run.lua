@@ -1320,5 +1320,34 @@ ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
 ns.T.SetLayout("framed")
 tf._left, tf._top, tf._w, tf._h = nil, nil, nil, nil
 ns.db.opts.scale = savedScale0; UIParent._w = savedUW0; ns.UI.ApplyLayout(); ns.UI.Hide(true)
+-- v1.9.15: drag, then close Beast Training (each layout): everything goes, the secure buttons too
+do
+  local win = ns.UI.frame
+  local act, sclose = ns.T.ActionButton(), ns.T.CloseTrainerButton()
+  for _, l in ipairs({ "framed", "side", "free" }) do
+    ns.T.SetLayout(l)
+    tf._left, tf._top, tf._w, tf._h = 200, 800, 384, 512
+    tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(1)
+    win._left, win._top = 700, 760
+    win._scripts.OnDragStart(win); M.advance(0.3); win._scripts.OnDragStop(win); M.advance(0.3)
+    ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+    check(not win:IsShown() and not act:IsShown() and not sclose:IsShown() and not ns.T.beast,
+      ("%s: dragged then closed: window %s, Train %s, X %s"):format(l, tostring(win:IsShown()), tostring(act:IsShown()), tostring(sclose:IsShown())))
+  end
+  -- a step of the close fails: the window and its buttons still go, and the error is printed once
+  tf:Show(); M.rebuildRows(); M.fire("TRAINER_SHOW"); M.advance(1)
+  local apply, printed = ns.UI.ApplyLayout, {}
+  local print0 = ns.Print
+  ns.Print = function(m) table.insert(printed, m) end
+  ns.UI.ApplyLayout = function() error("boom") end
+  ClassTrainerFrameCloseButton:Click(); M.advance(0.5)
+  ns.UI.ApplyLayout, ns.Print = apply, print0
+  local said = 0
+  for _, m in ipairs(printed) do if tostring(m):find("boom") then said = said + 1 end end
+  check(not win:IsShown() and not act:IsShown() and not sclose:IsShown() and not ns.T.beast and said == 1,
+    ("a failing close step: still closed, error printed once (%d)"):format(said))
+  ns.safeSeen = {}
+  ns.T.SetLayout("framed"); tf._left, tf._top, tf._w, tf._h = nil, nil, nil, nil
+end
 check(#M.errors == 0, "no errors")
 print(M.failed and "SOME TESTS FAILED" or "ALL PASSED")
