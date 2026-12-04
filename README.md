@@ -25,9 +25,11 @@ A replacement for the hunter **Beast Training** window in WoW: Forever (Interfac
   default). Click a rank to plan it (click again to drop it); it's selected in the main window with Train aimed at it.
   Planned ranks get a ring everywhere, the next one to buy a brighter one, and after each Train the next planned rank
   is ready. Training something that isn't in the plan asks first. Each pet keeps its own plan.
-- **Forever Bestiary link.** Right-click any skill (its line, a rank box, a rank row or a log entry), or use
-  **View in Bestiary**, to open that ability in Forever Bestiary (Pet Hunter) exactly as if you had clicked it in its
-  Abilities tab: every rank and the beasts that teach it. Needs Forever Bestiary (Pet Hunter) loaded.
+- **Forever Bestiary and Tamed links.** Right-click any skill (its line, a rank box, a rank row or a log entry), or use
+  the **View in** button, to open it in Forever Bestiary (Pet Hunter), on its Abilities tab, or in Tamed, at that
+  exact rank with the beasts that teach it. Needs one of them loaded. With both, right-click the **View in** button or
+  use `/ptp source` (`/ptp source tamed`, `/ptp source bestiary`) to choose. Tamed lists only abilities learned from
+  beasts, not those taught by pet trainers.
 
 - **Loyalty.** The pet bar shows your pet's loyalty level (Rebellious 1/6 … Best Friend 6/6) and a progress bar that
   fills towards the next level with a countdown on it. It turns gold with "Loyalty Increase Imminent!" in the last few
@@ -78,7 +80,7 @@ Blizzard Entertainment.
 ## Development
 
 `tests/` holds a small mock of the WoW API that runs the main flows outside the game
-(Beast Training read and framing, the two-press Train, learn messages, tames, the Forever Bestiary link):
+(Beast Training read and framing, the two-press Train, learn messages, tames, the Forever Bestiary and Tamed links):
 
     lua5.1 tests/run.lua
 

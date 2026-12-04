@@ -85,15 +85,16 @@ local function tooltipFor(owner, fn)
   owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- right-click anywhere on a skill: show it in Forever Bestiary
-local function rightClick(a, button)
+-- right-click anywhere on a skill: show it in Forever Bestiary or Tamed (ns.Lookup, v1.9.16), at its rank if known
+local function rightClick(a, button, r)
   if button == "RightButton" then
-    if ns.Bestiary then ns.Bestiary.ShowAbility(a) end
+    if ns.Lookup then ns.Lookup.Show(a, r) end
     return true
   end
 end
+local function lookupOn() return ns.Lookup and ns.Lookup.Available() end
 local function bestiaryHint()
-  if ns.Bestiary and ns.Bestiary.Available() then GameTooltip:AddLine("Right-click: show in Forever Bestiary", .45, .75, 1) end
+  if lookupOn() then GameTooltip:AddLine("Right-click: show in " .. ns.Lookup.Name(), .45, .75, 1) end
 end
 UI.BestiaryHint = bestiaryHint
 
@@ -237,7 +238,7 @@ local function makePill(parent)
   p:SetScript("OnLeave", function() GameTooltip:Hide() end)
   p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   p:SetScript("OnClick", function(self, button)
-    if not self.r or rightClick(self.r.a, button) then return end
+    if not self.r or rightClick(self.r.a, button, self.r) then return end
     UI.Select(self.r.a, self.r)
   end)
   return p
@@ -368,10 +369,10 @@ local function makeListRow(parent, i)
     UI.Select(self.a)
   end)
   row:SetScript("OnEnter", function(self)
-    if not (self.a and ns.Bestiary and ns.Bestiary.Available()) then return end
+    if not (self.a and lookupOn()) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(ns.AbilityName(self.a))
-    GameTooltip:AddLine("Click: details · Right-click: show in Forever Bestiary", .45, .75, 1)
+    GameTooltip:AddLine("Click: details · Right-click: show in " .. ns.Lookup.Name(), .45, .75, 1)
     GameTooltip:Show()
   end)
   row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -589,7 +590,7 @@ local function makeRankRow(parent, i)
   row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", function(self, button)
-    if not self.r or rightClick(self.r.a, button) then return end
+    if not self.r or rightClick(self.r.a, button, self.r) then return end
     UI.Select(self.r.a, self.r)
   end)
   return row
@@ -620,7 +621,8 @@ function UI.RefreshDetail()
   d.body:Show()
   d.icon:SetTexture(ns.AbilityIcon(a))
   d.name:SetText(ns.AbilityName(a))
-  d.bestiary:SetShown(ns.Bestiary and ns.Bestiary.Available() or false)
+  d.bestiary:SetShown(lookupOn() or false)
+  if lookupOn() then d.bestiary.label:SetText("View in " .. ns.Lookup.Short()) end
   d.kind:SetText(a.kind == "general" and "Taught by pet trainers in the cities"
     or "Learned from beasts: tame one that knows it and fight alongside it")
   d.fams:SetText("|cffffd100Families:|r " .. familiesText(a))
@@ -713,7 +715,10 @@ local function makeLogRow(parent, i)
   row:SetScript("OnMouseWheel", function(_, d) UI.Scroll(-d) end)
   row:SetScript("OnMouseUp", function(self, button)
     local e = self.e
-    if e and e.kind == "learn" and e.key and ns.byKey[e.key] then rightClick(ns.byKey[e.key], button) end
+    if e and e.kind == "learn" and e.key and ns.byKey[e.key] then
+      local a = ns.byKey[e.key]
+      rightClick(a, button, e.r and a.rankBy[e.r])
+    end
   end)
   tooltipFor(row, function(self)
     local e = self.e
@@ -1109,10 +1114,29 @@ local function buildSkills(parent)
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
   d.bestiary = textButton(body, "View in Bestiary", 112, 20)
   d.bestiary:SetPoint("TOPRIGHT", -10, -10)
-  d.bestiary:SetScript("OnClick", function() if state.ability then ns.Bestiary.ShowAbility(state.ability) end end)
+  d.bestiary:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  d.bestiary:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+      -- switch between Forever Bestiary and Tamed, when both are loaded
+      if #ns.Lookup.AvailableList() > 1 then
+        ns.Lookup.Set()
+        ns.Print("Skills now open in " .. ns.Lookup.Name() .. ".")
+        GameTooltip:Hide()
+      end
+      return
+    end
+    if state.ability then ns.Lookup.Show(state.ability, state.rank) end
+  end)
   tooltipFor(d.bestiary, function()
-    GameTooltip:SetText("Forever Bestiary")
-    GameTooltip:AddLine("Opens this ability in Forever Bestiary's Abilities tab: every rank and the beasts that teach it.", 1, 1, 1, true)
+    GameTooltip:SetText(ns.Lookup.Name() or "Forever Bestiary")
+    if ns.Lookup.Current() == "tamed" then
+      GameTooltip:AddLine("Opens this rank in Tamed: the beasts that teach it, and where they are.", 1, 1, 1, true)
+    else
+      GameTooltip:AddLine("Opens this ability in Forever Bestiary's Abilities tab: every rank and the beasts that teach it.", 1, 1, 1, true)
+    end
+    if #ns.Lookup.AvailableList() > 1 then
+      GameTooltip:AddLine("Right-click: use " .. (ns.Lookup.Current() == "tamed" and "Forever Bestiary" or "Tamed") .. " instead (/ptp source).", .45, .75, 1, true)
+    end
   end)
   d.kind = fs(body, "GameFontDisableSmall")
   d.kind:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -4)
@@ -1467,7 +1491,7 @@ function UI.Init()
   f:SetScript("OnDragStop", stopMove)
   -- a click on our window brings it back in front of Forever Bestiary
   f:SetScript("OnMouseDown", function()
-    if ns.Bestiary and ns.Bestiary.SendBack then ns.Bestiary.SendBack() end
+    if ns.Lookup then ns.Lookup.SendBack() end
   end)
   local ticon = title:CreateTexture(nil, "ARTWORK")
   ticon:SetSize(20, 20)

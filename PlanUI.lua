@@ -49,7 +49,7 @@ end
 
 -- Click a rank: plan it (or drop it if it was the planned one), then select on the left what to buy now towards it.
 function UI.PlanClick(r, button)
-  if H().rightClick(r.a, button) then return end
+  if H().rightClick(r.a, button, r) then return end
   local planned = P.Toggle(r)
   local sel = planned and (P.NextFor(r.a) or r) or r
   UI.Select(r.a, sel)

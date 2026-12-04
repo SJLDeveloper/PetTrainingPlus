@@ -12,6 +12,12 @@
 
 - **Fixed:** the "Build plan" button couldn't be clicked.
 
+## 1.9.16 (2026-12-03)
+
+- **Tamed support.** Skills can now open in Tamed instead of Forever Bestiary, at the exact rank you right-clicked.
+  With both installed, right-click the **View in** button or use `/ptp source` to switch. Tamed lists only abilities
+  learned from beasts.
+
 ## 1.9.15 (2026-12-03)
 
 - Fixed: after moving the window, closing Beast Training could leave Pet Training+ half open, with its rank boxes,

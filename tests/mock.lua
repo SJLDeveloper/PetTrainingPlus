@@ -109,6 +109,7 @@ function Frame:GetFrameStrata() return self._strata end
 function Frame:SetFrameStrata(s) self._strata = s end
 function Frame:SetScript(k, fn) self._scripts[k] = fn end
 function Frame:GetScript(k) return self._scripts[k] end
+function Frame:GetParent() return rawget(self, "_parent") end
 function Frame:HookScript(k, fn)
   local old = self._scripts[k]
   self._scripts[k] = function(...) if old then old(...) end fn(...) end

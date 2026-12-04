@@ -231,6 +231,91 @@ check(ns.UI.state.ability == before, "right-click does not change the selection"
 ns.Bestiary.ShowAbility(ns.byKey["Fire Resistance"]); M.advance(1)
 check(M.prints[#M.prints]:find("isn't listed"), "ability missing in Bestiary: message")
 check(#M.errors == 0, "no errors")
+-- v1.9.16: Tamed as the other source, and switching between them
+do
+  local L = ns.Lookup
+  check(L.Current() == "bestiary" and #L.AvailableList() == 1, "only Forever Bestiary loaded: it's the source")
+  local loadedNow = { ForeverBestiaryPetHunter = true, Tamed = true }
+  C_AddOns = { IsAddOnLoaded = function(n) return loadedNow[n] or false end }
+  local tw = CreateFrame("Frame", "Tamed_MainWindow", UIParent); tw._shown = false
+  local toggles, tamedNav = 0, nil
+  SlashCmdList.TAMED = function() toggles = toggles + 1; tw._shown = not tw._shown end
+  local sb = CreateFrame("ScrollFrame", nil, tw)
+  local sc = CreateFrame("Frame", nil, sb)
+  local headers = {}
+  for _, spec in ipairs({ { "Bite", 8 }, { "Cower", 6 }, { "Dash", 3 } }) do
+    local name, nr = spec[1], spec[2]
+    local group = CreateFrame("Frame", nil, sc)
+    local h = CreateFrame("Button", nil, group)
+    local hn = h:CreateFontString(); hn._text = name
+    local sign = h:CreateFontString(); sign._text = "+"
+    h:SetScript("OnClick", function()
+      sign._text = sign._text == "+" and "-" or "+"
+      if not rawget(h, "_built") then -- Tamed builds the rank rows when they're first shown
+        h._built = true
+        local col = CreateFrame("Frame", nil, group)
+        for k = 1, nr do
+          local rowB = CreateFrame("Button", nil, CreateFrame("Frame", nil, col))
+          local lab = rowB:CreateFontString(); lab._text = "Rank " .. k
+          rowB:SetScript("OnClick", function() tamedNav = name .. " " .. k end)
+        end
+      end
+    end)
+    headers[name] = { h = h, sign = sign }
+  end
+  check(#L.AvailableList() == 2 and L.Current() == "bestiary", "both loaded: Forever Bestiary first until you choose")
+  SlashCmdList.PETTRAININGPLUS("source tamed")
+  check(L.Current() == "tamed" and ns.db.opts.lookup == "tamed", "/ptp source tamed")
+  L.Show(ns.byKey.Bite, ns.byKey.Bite.rankBy[4]); M.advance(1)
+  check(tw:IsShown() and toggles == 1 and headers.Bite.sign._text == "-" and tamedNav == "Bite 4",
+    "Tamed: opened, Bite expanded, Rank 4 selected (" .. tostring(tamedNav) .. ")")
+  L.Show(ns.byKey.Bite, ns.byKey.Bite.rankBy[2]); M.advance(1)
+  check(toggles == 1 and headers.Bite.sign._text == "-" and tamedNav == "Bite 2", "already open and expanded: not toggled or collapsed; Rank 2")
+  L.Show(ns.byKey.Cower, nil); M.advance(1)
+  check(tamedNav == "Cower 1", "no rank given: Rank 1 (" .. tostring(tamedNav) .. ")")
+  L.Show(ns.byKey.Dash, ns.byKey.Dash.rankBy[3] or { r = 3 }); M.advance(1)
+  check(tamedNav == "Dash 3", "Dash 3")
+  L.Show(ns.byKey.Cower, { r = 9, a = ns.byKey.Cower }); M.advance(1)
+  check(M.prints[#M.prints]:find("no rank 9"), "rank Tamed doesn't have: message")
+  L.Show(ns.byKey["Great Stamina"], ns.byKey["Great Stamina"].rankBy[1]); M.advance(1)
+  check(M.prints[#M.prints]:find("taught by pet trainers"), "trainer-taught ability: Tamed doesn't list it")
+  L.Show(ns.byKey.Prowl, ns.byKey.Prowl.rankBy[1]); M.advance(1)
+  check(M.prints[#M.prints]:find("isn't listed"), "ability missing in Tamed: message")
+  -- right-click a rank box: Tamed at that rank
+  tamedNav = nil
+  local pill
+  for _, f in ipairs(M.allFrames) do
+    if rawget(f, "r") and f.r.a == ns.byKey.Bite and f.r.r == 5 and f._scripts.OnClick and rawget(f, "ring") then pill = f; break end
+  end
+  if pill then pill._scripts.OnClick(pill, "RightButton"); M.advance(1) end
+  check(pill and tamedNav == "Bite 5", "right-click on the Bite 5 box: Tamed at Rank 5 (" .. tostring(tamedNav) .. ")")
+  -- Tamed raised above us, back on a click on our window
+  L.SendBack()
+  tw._strata, tw._level = "HIGH", 5
+  L.Show(ns.byKey.Bite, ns.byKey.Bite.rankBy[1]); M.advance(1)
+  check(tw:GetFrameLevel() > 5, "Tamed raised above our window")
+  ns.UI.frame._scripts.OnMouseDown(ns.UI.frame)
+  check(tw:GetFrameStrata() == "HIGH" and tw:GetFrameLevel() == 5, "click on our window: Tamed back to its own layer")
+  -- the View button: label, and right-click switches
+  local vb
+  for _, f in ipairs(M.allFrames) do
+    local lab = rawget(f, "label")
+    if type(lab) == "table" and (rawget(lab, "_text") or ""):find("^View in") then vb = f end
+  end
+  ns.UI.state.ability = ns.byKey.Bite; ns.UI.RefreshDetail()
+  check(vb and vb.label._text == "View in Tamed", "View button names Tamed: " .. tostring(vb and vb.label._text))
+  vb._scripts.OnClick(vb, "RightButton"); ns.UI.RefreshDetail()
+  check(L.Current() == "bestiary" and vb.label._text == "View in Bestiary", "right-click on it: back to Forever Bestiary")
+  -- chosen one not loaded: the other one
+  ns.db.opts.lookup = "tamed"; loadedNow.Tamed = false
+  check(L.Current() == "bestiary", "Tamed chosen but not loaded: Forever Bestiary")
+  SlashCmdList.PETTRAININGPLUS("source tamed")
+  check(M.prints[#M.prints]:find("only loaded ones"), "/ptp source tamed when it isn't loaded: hint")
+  ns.db.opts.lookup = nil
+  C_AddOns = { IsAddOnLoaded = function(n) return n == "ForeverBestiaryPetHunter" end }
+  tw:Hide()
+end
+check(#M.errors == 0, "no errors")
 -- v1.1.1 family corrections
 local can = ns.FamilyCanLearn
 check(can(2, ns.byKey.Dash) and can(1, ns.byKey.Dash) and can(25, ns.byKey.Dash) and can(12, ns.byKey.Dash) and can(5, ns.byKey.Dash), "Dash: Cat, Wolf, Hyena, Tallstrider, Boar")

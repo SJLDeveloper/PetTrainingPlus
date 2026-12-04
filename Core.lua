@@ -831,6 +831,20 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
   elseif msg == "resetpos" then
     if ns.UI and ns.UI.ResetPosition then ns.UI.ResetPosition() end
     ns.Print("Window position reset.")
+  elseif msg == "source" or msg:match("^source ") then
+    -- where right-clicks open a skill: Forever Bestiary or Tamed (v1.9.16)
+    local L = ns.Lookup
+    local want = msg:match("^source%s+(%a+)")
+    local list = L and L.AvailableList() or {}
+    if #list == 0 then
+      ns.Print("Neither Forever Bestiary nor Tamed is loaded.")
+    elseif want and not (L.SOURCES[want] and L.SOURCES[want].mod.Available()) then
+      ns.Print("/ptp source bestiary · /ptp source tamed (only loaded ones), or /ptp source to switch.")
+    else
+      L.Set(want)
+      ns.Print("Skills open in " .. L.Name() .. " (right-click, or the View button)" ..
+        (#list > 1 and "." or "; it's the only one loaded."))
+    end
   elseif msg == "resetlayout" then
     if ns.UI and ns.UI.ResetLayout and ns.UI.ResetLayout() then
       ns.Print("Layout reset: Framed, default size, usual spots.")
@@ -845,6 +859,7 @@ SlashCmdList.PETTRAININGPLUS = function(msg)
     ns.Print("/ptp — open/close · /ptp log — learn log · /ptp origin — set your pet's origin to your target")
     ns.Print("/ptp replace | dock | free — layout with Beast Training · /ptp scale 1.3 (or drag the corner grip) — window size")
     ns.Print("Drag the window anywhere (Framed, Side by side: dragging moves both windows) · /ptp resetpos — put it back · /ptp resetlayout — or the Reset layout button")
+    ns.Print("/ptp source — right-clicks open skills in Forever Bestiary or Tamed (/ptp source tamed, /ptp source bestiary)")
     ns.Print("/ptp loyalty — loyalty level, rate and progress · /ptp loyalty export — copy the recorded loyalty data")
     ns.Print("/ptp reset — clear this character")
   else

@@ -1,6 +1,6 @@
 # WoW Pet Training+ design doc
 
-**Current version: 1.9.15** (public releases: 1.8.1) · last updated 2026-12-03.
+**Current version: 1.9.16** (public releases: 1.8.1) · last updated 2026-12-03.
 
 This document records how the addon works and why it was built that way. It is updated with every push (see
 [Maintenance](#maintenance)). When code and this doc disagree, trust the code, then fix the doc.
@@ -31,7 +31,7 @@ Owner: Shannon (GitHub `SJLDeveloper`). Repo: public, https://github.com/SJLDeve
 | `Data.lua` | Generated skill/rank table, with hand corrections |
 | `Core.lua` | Helpers, saved data, hunter knowledge, pet reading, rank states, learn log, tames, slash commands |
 | `Trainer.lua` | Beast Training: reading it, the framed layout, the secure Select/Train buttons |
-| `Bestiary.lua` | Forever Bestiary link |
+| `Bestiary.lua` | Forever Bestiary and Tamed links, and which one is used (`ns.Lookup`) |
 | `Loyalty.lua` | Loyalty display and the loyalty recorder |
 | `Planner.lua` | Build planner logic (`ns.Plan`): per-pet plans, TP budget, cost, next rank to buy |
 | `UI.lua` | The window: skill list, detail panel, log tab, pet bar, framing, ESC handling |
@@ -211,7 +211,7 @@ and `a.maxRank`, and each rank gets `r.a` pointing back to its ability.
 | `famNames` | `[familyID] = name` | family names in the client's language |
 | `locNames` | `[lowercase local name] = key` | localized skill names → English key |
 | `creatures` | `[npcID] = { name, teaches = {key=rank}, t }` | what each tamed creature knew |
-| `opts` | `replace=true, layout?, freeOffset?, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`layout`: framed/side/free, v1.9.11; `freeOffset`: Free layout's offset from Blizzard's window; `planOpen`: the build plan tray is open) |
+| `opts` | `replace=true, layout?, freeOffset?, lookup?, autoOpen=true, showTames=true, filter="all", petOnly=true, scale=1.3, planOpen?` | settings (`lookup`: bestiary/tamed, v1.9.16; `layout`: framed/side/free, v1.9.11; `freeOffset`: Free layout's offset from Blizzard's window; `planOpen`: the build plan tray is open) |
 | `pos` | `{ point, rel, x, y }` | window position on its own. (`trainerPos` is a leftover from before v1.5: while attached, dragging moves Blizzard's window, so it is no longer written; reset clears it) |
 | `blizzPos` | `{ point, rel, x, y }` | where you last dragged Blizzard's Beast Training window (Framed, Side by side), on UIParent; put back when it opens (v1.9.13) |
 | `loyalty` | see §10 | loyalty recorder |
@@ -527,7 +527,7 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
 
 ---
 
-## 9. Forever Bestiary link (Bestiary.lua; v1.1.0, front-raise v1.3.0)
+## 9. Forever Bestiary and Tamed links (Bestiary.lua; v1.1.0, front-raise v1.3.0, Tamed v1.9.16)
 
 - Forever Bestiary (Pet Hunter) keeps its `ns` private. Its public entry points are its toggle/compartment globals and
   `SlashCmdList.FBPETHUNTER`; "abilities" opens its Abilities tab.
@@ -543,7 +543,31 @@ The pet GUID never carries the creature ID, so the origin is captured from the *
   +20. `B.SendBack()` restores it, on a click on our window or on the Bestiary's OnHide, which is hooked once.
 - Risk: if Forever Bestiary changes its card layout, nothing is found. The Abilities tab then stays open and a note is
   printed.
-- The toc lists `## OptionalDeps: ForeverBestiaryPetHunter`.
+- The toc lists `## OptionalDeps: ForeverBestiaryPetHunter, Tamed`.
+
+### Tamed (v1.9.16, `ns.Tamed`)
+- Tamed (moody, 2.2.1; Interface 20506, 16001, 11509) also keeps its addon table private. Its window is the global
+  `Tamed_MainWindow` (HIGH strata, toplevel, created on first show); `/tamed` (`SlashCmdList.TAMED`) toggles it.
+- Its sidebar (a scroll panel) has one header Button per ability, built with the Waffle layout library: an icon, the
+  name (`GetSpellInfo` of the first rank's spell, so the client's language) and a "+"/"-" text; clicking it toggles a
+  column of rank rows ("Rank 3": `L.RANK` + number), which Tamed lays out on its next 1/30 s refresh. Every node's frame
+  is parented to its parent node's, so a header's parent holds its rank rows.
+- `TM.ShowAbility(a, r)`: opens the window only if it's closed (the command toggles), finds the header whose texts
+  include the ability's name (English key or `ns.AbilityName`) and a "+"/"-", clicks it if "+", scrolls the sidebar to it
+  (best effort), then clicks the row under the header's parent whose text ends in the rank number (`r.r`; rank 1 with
+  no rank). Up to 6 tries 0.1 s apart.
+- Tamed lists only abilities learned from beasts: `kind == "general"` abilities (taught by pet trainers) print a note
+  instead. A missing ability or rank prints a note too.
+- `TM.BringToFront()` / `TM.SendBack()` as for Forever Bestiary (OnHide hooked once).
+- Its data also covers the rank's beasts and their map pins, so it opens at the exact rank: right-clicks pass the rank
+  when there is one (rank boxes, rank-table rows, plan tray boxes, log entries; the View button uses the selected rank).
+
+### Which one (`ns.Lookup`, v1.9.16)
+- `opts.lookup`: "bestiary" or "tamed". `L.Current()` is the chosen one if it's loaded, else the first loaded
+  (Forever Bestiary first). Every call site goes through `L.Show(a, r)`, `L.Available()`, `L.Name()`/`L.Short()` (tooltip
+  hints, the "View in Bestiary/Tamed" button label) and `L.SendBack()` (a click on our window).
+- Switching: right-click the View button (only when both are loaded), or `/ptp source` (next loaded), `/ptp source
+  tamed`, `/ptp source bestiary`.
 
 ---
 
@@ -756,6 +780,7 @@ and aims Train, one build per pet.
 | `replace` / `dock` / `free` | layout with Beast Training: framed together / side by side / free (v1.9.11) |
 | `scale N` | window scale, 0.6–2 |
 | `resetpos` | reset the window positions (ours, and Blizzard's window's remembered spot) |
+| `source [bestiary\|tamed]` | where right-clicks open skills; no argument switches (v1.9.16) |
 | `resetlayout` | reset layout: Framed, default size, usual spots (the Reset layout button) |
 | `loyalty` | loyalty report |
 | `loyalty export` | copyable loyalty data |
@@ -767,7 +792,7 @@ and aims Train, one build per pet.
 
 ## 13. Testing
 
-- `lua5.1 tests/run.lua`. 364 checks at v1.9.15; all must pass before a push.
+- `lua5.1 tests/run.lua`. 382 checks at v1.9.16; all must pass before a push.
 - `tests/mock.lua` is a small WoW API mock:
   - frames, with geometry, strata, alpha, scripts and `tickOnUpdate`;
   - simulated timers (`M.advance(sec)`) and events (`M.fire`);
@@ -842,6 +867,7 @@ and aims Train, one build per pet.
 | 1.9.13 | Remember where Blizzard's window was dragged; Reset layout button | Shannon: it should remember its last position, with a reset. Free and standalone already remembered theirs; Framed and Side by side moved Blizzard's window, which Blizzard puts back at its usual spot on every open, so its spot is saved and restored (position only). Reset resets layout, size and spots together |
 | 1.9.14 | The window is in the HIGH layer with Beast Training open too, raised on show | Shannon: it should surface near the top of the UI layers. Blizzard's own window can't be raised (DESIGN §3), so only ours moves up |
 | 1.9.15 | Closing hides our window first and guards every step (`ns.Safe`), printing the first error of each | after a drag, closing Beast Training left our window open and half drawn (Shannon's in-game check: shown, visible, alpha 1, Blizzard's window closed). The cause isn't found; this closes it regardless and reports the failing step |
+| 1.9.16 | Tamed as a second place to open skills, with a switch (`opts.lookup`, View button right-click, `/ptp source`) | Shannon's request. Like Forever Bestiary, Tamed's functions are private, so its own buttons are clicked; its sidebar goes down to the rank, so the rank is passed through |
 | — | Kept in its own public repo, used only for this project | Shannon's explicit instruction |
 
 ---
